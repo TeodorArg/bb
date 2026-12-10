@@ -580,7 +580,7 @@ describe("FollowUpPromptBox", () => {
   it("passes the next-turn model label to the retained context measurement", () => {
     const props = createFollowUpPromptBoxProps({ kind: "ready" });
     const usage = {
-      usedTokens: 87_361,
+      usedTokens: 80_000,
       modelContextWindow: 258_400,
       estimated: false,
     };
