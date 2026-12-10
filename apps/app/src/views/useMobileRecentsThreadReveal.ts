@@ -87,10 +87,14 @@ export function stepMobileRecentsReveal(
   };
 }
 
-export function useMobileRecentsThreadReveal(): void {
+export function useMobileRecentsThreadReveal(enabled: boolean): void {
   const { threadId: selectedThreadId } = useRouteState();
-  const { data: bootstrap, isPlaceholderData } = useSidebarNavigation();
-  const { data: navigation } = useCompactSidebarPages(bootstrap);
+  const { data: bootstrap, isPlaceholderData } = useSidebarNavigation({
+    enabled,
+  });
+  const { data: navigation } = useCompactSidebarPages(
+    enabled ? bootstrap : undefined,
+  );
   const setCollapsedThreadIds = useSetAtom(mobileRecentsCollapsedThreadIdsAtom);
   const threads = useMemo(
     () => (navigation ? listSidebarNavigationThreads(navigation) : []),
@@ -99,6 +103,7 @@ export function useMobileRecentsThreadReveal(): void {
   const revealState = useRef(INITIAL_MOBILE_RECENTS_REVEAL_STATE);
 
   useEffect(() => {
+    if (!enabled) return;
     const { ancestorIds, state } = stepMobileRecentsReveal(
       revealState.current,
       {
@@ -114,6 +119,7 @@ export function useMobileRecentsThreadReveal(): void {
       return next.length === current.length ? current : next;
     });
   }, [
+    enabled,
     isPlaceholderData,
     navigation,
     selectedThreadId,

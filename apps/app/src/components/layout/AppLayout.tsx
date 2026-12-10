@@ -860,6 +860,7 @@ function AppLayoutContent({ children }: AppLayoutProps) {
               ) : null}
               <HistoryCommandHandlers />
               <AppLayoutSidebar
+                revealMobileRecents={!waitingForThreadList && !metadataOnly}
                 routeSidebar={routeSidebar}
                 isSettingsActive={isGlobalSettingsView}
                 onResizeMouseDown={handleResizeMouseDown}

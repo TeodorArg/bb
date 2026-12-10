@@ -83,6 +83,11 @@ vi.mock("./AppLayoutSidebar", async () => {
 });
 
 vi.mock("@/hooks/queries/system-queries", () => ({
+  useUiPreferences: () => ({
+    data: undefined,
+    isError: false,
+    isPending: false,
+  }),
   useSystemConfig: () => ({
     data: {
       experiments: {},

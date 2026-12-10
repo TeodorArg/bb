@@ -15,6 +15,7 @@ interface AppLayoutSidebarProps {
   isResizing: boolean;
   settingsRoutePath: string;
   backToAppRoutePath: string | null;
+  revealMobileRecents?: boolean;
 }
 
 export function AppLayoutSidebar({
@@ -24,8 +25,9 @@ export function AppLayoutSidebar({
   isResizing,
   settingsRoutePath,
   backToAppRoutePath,
+  revealMobileRecents = true,
 }: AppLayoutSidebarProps) {
-  useMobileRecentsThreadReveal();
+  useMobileRecentsThreadReveal(revealMobileRecents);
   const navigation = useResolvedSidebarNavigation();
   const { isCompactViewport, isMobileSidebarClosing } = useSidebar();
   const holdCurrentSidebar = isCompactViewport && isMobileSidebarClosing;

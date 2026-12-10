@@ -1,4 +1,7 @@
 import { useAtomValue } from "jotai";
+import { useUiPreferences } from "@/hooks/queries/system-queries";
+import { usePluginFrontendsSettledOnce } from "@/lib/plugin-frontend-boot-state";
+import { hasPendingUiPreferenceWrite } from "@/lib/ui-preferences/ui-preferences-sync";
 import {
   createPickPreferenceAtom,
   createRememberedAutomatic,
@@ -33,11 +36,24 @@ function useResolvedThreadListReplacement(): ExclusiveResolution<PluginThreadLis
 
 export function useThreadListNavigationPreference() {
   const resolved = useResolvedThreadListReplacement();
+  const frontendsSettled = usePluginFrontendsSettledOnce();
+  const localPick = useAtomValue(threadListProviderAtom);
+  const { data, isError, isPending } = useUiPreferences();
+  const preferenceKey = "sidebar.threadListProvider";
+  const persistedPick = data?.preferences[preferenceKey]?.value;
+  const pickPending =
+    (!isError && isPending === true) ||
+    (persistedPick !== undefined &&
+      persistedPick !== localPick &&
+      !hasPendingUiPreferenceWrite(preferenceKey));
+  const metadataOnly =
+    resolved.kind === "plugin" &&
+    resolved.registration.experimental_pagedThreads === true;
   return {
-    waitingForThreadList: resolved.kind === "loading",
-    metadataOnly:
-      resolved.kind === "plugin" &&
-      resolved.registration.experimental_pagedThreads === true,
+    waitingForThreadList:
+      resolved.kind === "loading" ||
+      (!metadataOnly && (!frontendsSettled || pickPending)),
+    metadataOnly,
   };
 }
 
