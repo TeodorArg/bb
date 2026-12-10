@@ -27,6 +27,7 @@ import type {
 import type { ComposerView, PluginComposerScope } from "@get-bb/plugin-sdk";
 import type { ComposerSubmitExtras } from "@get-bb/plugin-sdk/internal/composer-handle";
 import type { ComposerTextEffectSource } from "@/lib/composer-text-effects";
+import { formatModelLabel } from "@/hooks/thread-creation-options/selection-state";
 import { modifierSubmitShortcutLabel } from "./modifier-submit-shortcut";
 import { isKeyboardFocusTarget } from "@/components/layout/useMobileVisualViewportHeight";
 import { ComposerBannersSlot } from "@/components/plugin/PluginComposerBanners";
@@ -830,7 +831,16 @@ function FollowUpPromptBoxWithComposer({
             {sessionOptionsControl}
             {permissionControl}
             {contextWindowUsage ? (
-              <ThreadContextWindowIndicator usage={contextWindowUsage} />
+              <ThreadContextWindowIndicator
+                usage={contextWindowUsage}
+                nextTurnModelLabel={
+                  [
+                    ...execution.model.options,
+                    ...execution.model.moreOptions,
+                  ].find((option) => option.value === execution.model.selected)
+                    ?.label ?? formatModelLabel(execution.model.selected)
+                }
+              />
             ) : null}
           </div>
         </div>

@@ -27,6 +27,7 @@ import { testTypeaheadConfig } from "@/test/fixtures/composer-search";
 const mocks = vi.hoisted(() => {
   const values = {
     executionControls: vi.fn(),
+    contextWindowIndicator: vi.fn(),
     isCompactViewport: false,
     isPointerCoarse: false,
     scrollToBottom: vi.fn(),
@@ -263,7 +264,10 @@ vi.mock("@/views/thread-detail/ThreadTimelineScrollToBottomButton", () => ({
 }));
 
 vi.mock("@/components/thread/timeline", () => ({
-  ThreadContextWindowIndicator: () => null,
+  ThreadContextWindowIndicator: (props: unknown) => {
+    mocks.contextWindowIndicator(props);
+    return null;
+  },
 }));
 
 function createFollowUpPromptBoxProps(
@@ -571,6 +575,42 @@ describe("FollowUpPromptBox", () => {
 
     expect(screen.getByTestId("archived-notice")).toBeTruthy();
     expect(screen.queryByTestId("hidden-composer-plugin-banner")).toBeNull();
+  });
+
+  it("passes the next-turn model label to the retained context measurement", () => {
+    const props = createFollowUpPromptBoxProps({ kind: "ready" });
+    const usage = {
+      usedTokens: 87_361,
+      modelContextWindow: 258_400,
+      estimated: false,
+    };
+    props.contextWindowUsage = usage;
+    props.execution.model = {
+      ...props.execution.model,
+      active: { model: "astra" },
+      selected: "astra",
+      options: [{ value: "astra", label: "Astra 6.2" }],
+      moreOptions: [{ value: "sol", label: "Sol 6.2" }],
+    };
+    const { rerender } = render(<FollowUpPromptBox {...props} />);
+    expect(mocks.contextWindowIndicator).toHaveBeenLastCalledWith({
+      usage,
+      nextTurnModelLabel: "Astra 6.2",
+    });
+
+    rerender(
+      <FollowUpPromptBox
+        {...props}
+        execution={{
+          ...props.execution,
+          model: { ...props.execution.model, selected: "sol" },
+        }}
+      />,
+    );
+    expect(mocks.contextWindowIndicator).toHaveBeenLastCalledWith({
+      usage,
+      nextTurnModelLabel: "Sol 6.2",
+    });
   });
 
   it("keeps the bottom composer mounted when its stack changes", () => {

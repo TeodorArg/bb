@@ -17,17 +17,20 @@ import {
 
 interface ThreadContextWindowCardProps {
   usage: ThreadContextWindowUsage;
+  nextTurnModelLabel?: string;
   className?: string;
 }
 
 interface ThreadContextWindowIndicatorProps {
   usage: ThreadContextWindowUsage;
+  nextTurnModelLabel?: string;
   defaultOpen?: boolean;
 }
 
 const CONTEXT_WINDOW_POPOVER_CLOSE_DELAY_MS = 60;
 export function ThreadContextWindowCard({
   usage,
+  nextTurnModelLabel,
   className,
 }: ThreadContextWindowCardProps) {
   const details = usage.snapshot?.categories.length
@@ -48,7 +51,9 @@ export function ThreadContextWindowCard({
 
   const usedTokensLabel = formatCompactTokenCount(usage.usedTokens);
   const windowTokensLabel = formatCompactTokenCount(usage.modelContextWindow);
-  const titleLabel = usage.estimated ? "Estimated context" : "Context window";
+  const titleLabel = usage.estimated
+    ? "Last estimated context"
+    : "Last reported context window";
   const costLabel = usage.cost ? formatUsageCost(usage.cost) : null;
 
   return (
@@ -129,6 +134,14 @@ export function ThreadContextWindowCard({
           </div>
         ) : null}
       </div>
+      {nextTurnModelLabel ? (
+        <div className="mt-2 border-t pt-2 text-xs text-muted-foreground max-md:pointer-coarse:text-sm">
+          <span className="block">Next turn model</span>
+          <span className="block break-words font-medium text-foreground">
+            {nextTurnModelLabel}
+          </span>
+        </div>
+      ) : null}
       {details ? (
         <>
           <div className="-mx-2 max-md:pointer-coarse:-mx-4">
@@ -170,6 +183,7 @@ export function ThreadContextWindowCard({
 
 export function ThreadContextWindowIndicator({
   usage,
+  nextTurnModelLabel,
   defaultOpen,
 }: ThreadContextWindowIndicatorProps) {
   const details = usage.snapshot?.categories.length
@@ -200,7 +214,9 @@ export function ThreadContextWindowIndicator({
         ? "text-warning-text"
         : "text-muted-foreground";
 
-  const titleLabel = usage.estimated ? "Estimated context" : "Context window";
+  const titleLabel = usage.estimated
+    ? "Last estimated context"
+    : "Last reported context window";
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
@@ -209,7 +225,7 @@ export function ThreadContextWindowIndicator({
           type="button"
           {...triggerHoverProps}
           className="-m-1 inline-flex size-8 cursor-pointer max-md:pointer-coarse:my-0 max-md:pointer-coarse:-mr-3 max-md:pointer-coarse:-ml-1 max-md:pointer-coarse:h-11 max-md:w-auto max-md:gap-1.5 max-md:pointer-coarse:pl-2 max-md:pointer-coarse:pr-3.5 items-center justify-center rounded-full transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label={`Context window ${usedPercent}% used`}
+          aria-label={`${titleLabel} ${usedPercent}% used`}
         >
           <span
             aria-hidden="true"
@@ -258,6 +274,7 @@ export function ThreadContextWindowIndicator({
       >
         <ThreadContextWindowCard
           usage={usage}
+          nextTurnModelLabel={nextTurnModelLabel}
           className="max-md:w-full max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:px-4 max-md:pt-2 max-md:pb-[max(1rem,env(safe-area-inset-bottom))] max-md:shadow-none"
         />
       </PopoverContent>
