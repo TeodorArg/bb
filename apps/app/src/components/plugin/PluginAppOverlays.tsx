@@ -7,8 +7,10 @@ import { PluginSlotMount } from "./PluginSlotMount";
 
 const PluginAppOverlay = memo(function PluginAppOverlay({
   slot,
+  skipLegacySidebarThreads,
 }: {
   slot: ExperimentalAppOverlaySlot;
+  skipLegacySidebarThreads: boolean;
 }) {
   const Component = slot.component;
   return (
@@ -18,12 +20,18 @@ const PluginAppOverlay = memo(function PluginAppOverlay({
       slotId={slot.id}
       crashFallback={null}
     >
-      <Component />
+      <Component
+        experimental_skipLegacySidebarThreads={skipLegacySidebarThreads}
+      />
     </PluginSlotMount>
   );
 });
 
-export function PluginAppOverlays() {
+export function PluginAppOverlays({
+  skipLegacySidebarThreads = false,
+}: {
+  skipLegacySidebarThreads?: boolean;
+}) {
   const appOverlays = usePluginSlotKind("appOverlays");
   if (appOverlays.length === 0) return null;
 
@@ -33,6 +41,7 @@ export function PluginAppOverlays() {
         <PluginAppOverlay
           key={`${slot.pluginId}/${slot.id}/${slot.generation}`}
           slot={slot}
+          skipLegacySidebarThreads={skipLegacySidebarThreads}
         />
       ))}
     </div>

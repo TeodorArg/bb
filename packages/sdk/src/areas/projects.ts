@@ -138,7 +138,7 @@ export type ProjectNewThreadExecutionArgs = (
 };
 
 export interface ProjectSidebarBootstrapArgs {
-  view?: "compact";
+  view?: "compact" | "metadata";
   attention?: "ids";
   limit?: number;
   signal?: AbortSignal;
@@ -795,7 +795,7 @@ export function createProjectsArea(args: CreateSdkAreaArgs): ProjectsArea {
             ? {}
             : {
                 query: {
-                  view: "compact",
+                  view: input.view ?? "compact",
                   ...(input.limit === undefined
                     ? {}
                     : { limit: String(input.limit) }),

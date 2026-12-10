@@ -40,6 +40,10 @@ import { useArchivedThreads, useThreads } from "@/hooks/queries/thread-queries";
 import { useSidebarNavigation } from "@/hooks/queries/sidebar-navigation-query";
 import { useCompactSidebarPages } from "@/hooks/queries/compact-sidebar-pages";
 import {
+  useFlatSidebarPages,
+  useSidebarActiveProjectIds,
+} from "@/hooks/queries/flat-sidebar-pages";
+import {
   usePinThread,
   useUnpinThread,
   useUpdateThread,
@@ -180,19 +184,51 @@ export function useSidebarThreads(
   );
   const filter = options?.experimental_projectFilter;
   const scoped = filter !== undefined;
+  const flat = options?.experimental_paginateActive === "flat";
+  const unsupportedFlatFilter =
+    flat &&
+    (filter?.parentThreadId !== undefined ||
+      filter?.sourceThreadId !== undefined);
+  const enabled = options?.experimental_enabled !== false;
+  const flatActiveEnabled =
+    enabled &&
+    active &&
+    flat &&
+    !unsupportedFlatFilter &&
+    (!scoped || Boolean(filter?.projectId));
+  const {
+    pages: flatThreadPages,
+    fetchNextPage: fetchNextFlatPage,
+    hasNextPage: hasNextFlatPage,
+    isLoadingError: isFlatLoadingError,
+    isFetchingNextPage: isFetchingNextFlatPage,
+    isFetchNextPageError: isFetchNextFlatPageError,
+  } = useFlatSidebarPages({
+    enabled: flatActiveEnabled,
+    projectId: filter?.projectId,
+    limit: options?.limit,
+  });
+  const { data: activeProjectIds } = useSidebarActiveProjectIds(
+    active && flat && !scoped,
+  );
   const { data: projectThreads, isError: projectError } = useThreads(
     { ...filter, archived: false },
-    { enabled: scoped && options?.experimental_enabled !== false },
+    { enabled: scoped && enabled && !flat },
   );
   const paginate = !scoped && options?.experimental_paginateActive === true;
   const limit = paginate ? options?.limit : undefined;
   const query = useSidebarNavigation({
-    view: paginate ? "compact" : !scoped ? "full" : undefined,
+    view: flat
+      ? "metadata"
+      : paginate
+        ? "compact"
+        : !scoped
+          ? "full"
+          : undefined,
     limit,
-    enabled: !scoped && options?.experimental_enabled !== false,
+    enabled: !scoped && (enabled || flat),
   });
-  const bootstrap =
-    options?.experimental_enabled === false ? undefined : query.data;
+  const bootstrap = enabled || flat ? query.data : undefined;
   const { data, ...page } = useCompactSidebarPages(
     paginate ? bootstrap : undefined,
     limit,
@@ -209,6 +245,60 @@ export function useSidebarThreads(
   const titleResources = useThreadTitleMentionResources();
 
   return useMemo<PluginSidebarThreadsState>(() => {
+    if (flat) {
+      const selected = new Map<string, ThreadListEntry>();
+      if (flatActiveEnabled) {
+        for (const page of flatThreadPages ?? []) {
+          for (const thread of page.threads) selected.set(thread.id, thread);
+        }
+      }
+      if (includeArchived && !scoped) {
+        for (const thread of archived.data?.pages.flat() ?? []) {
+          if (thread.archivedAt !== null) selected.set(thread.id, thread);
+        }
+      }
+      const allProjects = bootstrap
+        ? [...bootstrap.projects, bootstrap.personalProject]
+        : [];
+      return {
+        experimental_archived: scoped ? null : archiveState,
+        status: unsupportedFlatFilter
+          ? "error"
+          : !active && archiveState !== null
+            ? archiveState.status
+            : isFlatLoadingError || (!scoped && query.isError)
+              ? "error"
+              : (flatThreadPages !== undefined || (!enabled && !scoped)) &&
+                  (scoped || bootstrap !== undefined)
+                ? "ready"
+                : "loading",
+        threads: [...selected.values()].map((thread) =>
+          toPluginSidebarThreadCached(thread, hostsById, titleResources),
+        ),
+        experimental_hosts: hosts ?? [],
+        projects: allProjects.map((project) => ({
+          id: project.id,
+          name: project.name,
+          isPersonal: project.id === PERSONAL_PROJECT_ID,
+          href: getProjectComposeRoutePath(project.id),
+          settingsHref: getSettingsTargetPath({ projectId: project.id }),
+        })),
+        sections: bootstrap?.sections ?? EMPTY_SECTIONS,
+        ...(activeProjectIds !== undefined
+          ? { experimental_activeProjectIds: activeProjectIds }
+          : {}),
+        ...(flatActiveEnabled
+          ? {
+              experimental_page: {
+                fetchNextPage: fetchNextFlatPage,
+                hasNextPage: hasNextFlatPage,
+                isFetchingNextPage: isFetchingNextFlatPage,
+                isFetchNextPageError: isFetchNextFlatPageError,
+              },
+            }
+          : {}),
+      };
+    }
     if (scoped) {
       return {
         experimental_archived: null,
@@ -295,6 +385,18 @@ export function useSidebarThreads(
     includeArchived,
     archived.data,
     archiveState,
+    flat,
+    flatActiveEnabled,
+    enabled,
+    unsupportedFlatFilter,
+    flatThreadPages,
+    hasNextFlatPage,
+    isFlatLoadingError,
+    isFetchingNextFlatPage,
+    isFetchNextFlatPageError,
+    activeProjectIds,
+    bootstrap,
+    fetchNextFlatPage,
   ]);
 }
 

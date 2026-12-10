@@ -1920,11 +1920,13 @@ export interface SidebarThreadCursor {
   id: string;
 }
 
-interface SidebarThreadPageOptions {
+type SidebarThreadPageOptions = {
   cursor: SidebarThreadCursor | null;
   limit: number;
-  sectionId?: string | null;
-}
+} & (
+  | { layout?: undefined; sectionId?: string | null }
+  | { layout: "flat"; projectId?: string }
+);
 
 interface SidebarThreadPage {
   threads: ThreadWithPendingInteractionState[];
@@ -1932,7 +1934,7 @@ interface SidebarThreadPage {
 }
 
 const visibleSidebarThreads = sql`
-  SELECT t.id, t.parent_thread_id, t.section_id, t.status, t.pinned_at,
+  SELECT t.id, t.project_id, t.parent_thread_id, t.section_id, t.status, t.pinned_at,
     t.latest_attention_at, t.created_at, t.last_read_at
   FROM threads t JOIN projects p ON p.id = t.project_id
   WHERE t.archived_at IS NULL AND t.deleted_at IS NULL AND t.visibility = 'visible'
@@ -1999,8 +2001,10 @@ export function listPinnedSidebarThreads(
 
 export function listSidebarThreadPage(
   db: DbConnection,
-  { cursor, limit, sectionId }: SidebarThreadPageOptions,
+  options: SidebarThreadPageOptions,
 ): SidebarThreadPage {
+  const { cursor, limit } = options;
+  const sectionId = options.layout === "flat" ? undefined : options.sectionId;
   const sectionFilter =
     sectionId === undefined
       ? sql``
@@ -2017,30 +2021,51 @@ export function listSidebarThreadPage(
           OR (createdAt = ${cursor.createdAt} AND id > ${cursor.id})
         ))
       ))`;
-  const roots = db.all<SidebarThreadCursor>(sql`
+  const flat = options.layout === "flat";
+  const filter = flat
+    ? options.projectId === undefined
+      ? sql``
+      : sql`WHERE t.project_id = ${options.projectId}`
+    : sql`WHERE t.pinned_at IS NULL
+      AND (t.parent_thread_id IS NULL
+        OR NOT EXISTS (SELECT 1 FROM visible p WHERE p.id = t.parent_thread_id))
+      ${sectionFilter}`;
+  const attention = flat
+    ? sql`0`
+    : sql`CASE WHEN t.status = 'active' THEN 0 ELSE t.latest_attention_at END`;
+  const candidates = db.all<SidebarThreadCursor>(sql`
     WITH visible AS NOT MATERIALIZED (${visibleSidebarThreads}),
-      roots AS (
+      candidates AS (
         SELECT t.id, t.status <> 'active' AS inactive,
-          CASE WHEN t.status = 'active' THEN 0 ELSE t.latest_attention_at END AS attentionAt,
-          t.created_at AS createdAt
+          ${attention} AS attentionAt, t.created_at AS createdAt
         FROM visible t
-        WHERE t.pinned_at IS NULL
-          AND (t.parent_thread_id IS NULL
-            OR NOT EXISTS (SELECT 1 FROM visible p WHERE p.id = t.parent_thread_id))
-          ${sectionFilter}
+        ${filter}
       )
-    SELECT id, inactive, attentionAt, createdAt FROM roots
+    SELECT id, inactive, attentionAt, createdAt FROM candidates
     ${after}
     ORDER BY inactive ASC, attentionAt DESC, createdAt DESC, id ASC
     LIMIT ${limit + 1}
   `);
-  const pageRoots = roots.slice(0, limit);
-  if (pageRoots.length === 0) return { threads: [], nextCursor: null };
+  const pageRows = candidates.slice(0, limit);
+  if (pageRows.length === 0) return { threads: [], nextCursor: null };
+  const nextCursor = candidates.length > limit ? (pageRows.at(-1) ?? null) : null;
+  if (flat) {
+    const byId = new Map(
+      listThreadsWithPendingInteractionState(db, {
+        threadIds: pageRows.map(({ id }) => id),
+        archived: false,
+      }).map((thread) => [thread.id, thread]),
+    );
+    return {
+      threads: pageRows.flatMap(({ id }) => byId.get(id) ?? []),
+      nextCursor,
+    };
+  }
   const rows = db.all<{ id: string }>(sql`
     WITH RECURSIVE
       visible AS NOT MATERIALIZED (${visibleSidebarThreads}),
       page_tree(id) AS (
-        SELECT value FROM json_each(${JSON.stringify(pageRoots.map(({ id }) => id))})
+        SELECT value FROM json_each(${JSON.stringify(pageRows.map(({ id }) => id))})
         UNION
         SELECT child.id FROM page_tree parent
         CROSS JOIN visible child ON child.parent_thread_id = parent.id
@@ -2053,7 +2078,7 @@ export function listSidebarThreadPage(
       threadIds: rows.map(({ id }) => id),
       archived: false,
     }),
-    nextCursor: roots.length > limit ? (pageRoots.at(-1) ?? null) : null,
+    nextCursor,
   };
 }
 

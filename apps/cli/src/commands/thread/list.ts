@@ -43,9 +43,11 @@ export function registerListCommand(
 ): void {
   parent
     .command("sidebar-page")
-    .description("Read one page of the Custom sidebar's unpinned thread trees")
+    .description("Read one page of sidebar threads")
     .option("--cursor <cursor>", "Continue from the previous page")
-    .option("--limit <n>", "Root threads per page (default 50, max 100)")
+    .option("--limit <n>", "Threads or roots per page (default 50, max 100)")
+    .option("--flat", "Count individual threads, including pinned threads")
+    .option("--project <id>", "Filter flat pages by project ID")
     .option("--section <id>", "Read only roots in this custom section")
     .option("--unsectioned", "Read only roots outside custom sections")
     .option("--json", "Print machine-readable JSON output")
@@ -53,7 +55,9 @@ export function registerListCommand(
       action(
         async (opts: {
           cursor?: string;
+          flat?: boolean;
           limit?: string;
+          project?: string;
           section?: string;
           unsectioned?: boolean;
           json?: boolean;
@@ -63,10 +67,16 @@ export function registerListCommand(
             flagName: "--section",
             value: opts.section,
           });
+          const projectId = resolveExplicitIdFlag({
+            flagName: "--project",
+            value: opts.project,
+          });
           const limit = parseNonNegativeIntegerOption(opts.limit, "--limit");
           const page = await sdk.threads.sidebarPage({
             ...(opts.cursor === undefined ? {} : { cursor: opts.cursor }),
+            ...(opts.flat ? { layout: "flat" } : {}),
             ...(limit === undefined ? {} : { limit }),
+            ...(projectId === undefined ? {} : { projectId }),
             ...(sectionId === undefined ? {} : { sectionId }),
             ...(opts.unsectioned ? { unsectioned: true } : {}),
           });

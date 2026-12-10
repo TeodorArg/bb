@@ -469,14 +469,18 @@ export type ProjectWithThreadsResponse = z.infer<
 
 export const sidebarBootstrapQuerySchema = z
   .object({
-    view: z.literal("compact").optional(),
+    view: z.enum(["compact", "metadata"]).optional(),
     attention: z.literal("ids").optional(),
     limit: z.string().regex(/^\d+$/).optional(),
   })
   .refine(
     ({ view, attention, limit }) =>
-      view === "compact" || (attention === undefined && limit === undefined),
-    { message: "attention and limit require the compact view" },
+      (attention === undefined || view !== undefined) &&
+      (limit === undefined || view === "compact"),
+    {
+      message:
+        "attention requires compact or metadata, and limit requires compact",
+    },
   );
 export type SidebarBootstrapQuery = z.infer<typeof sidebarBootstrapQuerySchema>;
 

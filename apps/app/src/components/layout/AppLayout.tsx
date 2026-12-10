@@ -123,6 +123,7 @@ import { AppLayoutSidebar } from "./AppLayoutSidebar";
 import { resolveRouteSidebar } from "./routeSidebar";
 import { NAV_RAIL_COLLAPSED_SIDEBAR_WIDTH } from "@/components/sidebar/navRailWidth";
 import { useSidebarNavigationPlacement } from "@/components/sidebar/sidebarNavigationProvider";
+import { useThreadListNavigationPreference } from "@/components/sidebar/threadListProvider";
 import { SidebarHistoryNavigationControls } from "@/components/sidebar/SidebarHistoryNavigationControls";
 import {
   useAppCommandHandler,
@@ -563,7 +564,12 @@ function AppLayoutContent({ children }: AppLayoutProps) {
   const archivedSectionId = isArchivedView
     ? new URLSearchParams(location.search).get("sectionId")
     : null;
-  const sidebarNavigationQuery = useSidebarNavigation();
+  const { waitingForThreadList, metadataOnly } =
+    useThreadListNavigationPreference();
+  const sidebarNavigationQuery = useSidebarNavigation({
+    enabled: !waitingForThreadList,
+    view: metadataOnly ? "metadata" : undefined,
+  });
   const projects = useMemo(
     () => sidebarNavigationQuery.data?.projects.map(stripProjectThreads),
     [sidebarNavigationQuery.data],
@@ -891,7 +897,9 @@ function AppLayoutContent({ children }: AppLayoutProps) {
                 usesDesktopChrome={usesDesktopChrome}
               />
             </SidebarStateBridge>
-            <PluginAppOverlays />
+            <PluginAppOverlays
+              skipLegacySidebarThreads={waitingForThreadList || metadataOnly}
+            />
             <ThreadRowMetadataCollectors />
             <IframeDragGuardOverlay
               active={isSidebarResizing}

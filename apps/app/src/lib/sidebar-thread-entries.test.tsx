@@ -1,17 +1,12 @@
 // @vitest-environment jsdom
 
-import {
-  act,
-  cleanup,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { makeThreadListEntry } from "@bb/test-helpers/domain-fixtures";
 import type { ThreadListEntry } from "@bb/domain";
 import {
   archivedThreadsListQueryKey,
+  flatSidebarPagesQueryKey,
   sidebarNavigationQueryKey,
 } from "@/hooks/queries/query-keys";
 import { createQueryClientTestHarness } from "@/test/queryClientTestHarness";
@@ -158,6 +153,45 @@ describe("sidebar thread entries", () => {
       expect(screen.getByTestId("thr_7").textContent).toBe("Renamed"),
     );
     expect(rendered).toEqual(["thr_7"]);
+  });
+
+  it("updates plugin row data from flat pages without a full bootstrap", async () => {
+    const { queryClient, wrapper } = createQueryClientTestHarness();
+    const projectId = "proj_sidebar";
+    const first = makeThreadListEntry({
+      id: "thr_first",
+      title: "First",
+      projectId,
+    });
+    const next = makeThreadListEntry({
+      id: "thr_next",
+      title: "Next",
+      projectId,
+    });
+    const key = flatSidebarPagesQueryKey(projectId, 10);
+    queryClient.setQueryData(key, { threads: [first], nextCursor: "next" });
+    render(
+      <>
+        <Entry threadId={first.id} />
+        <Entry threadId={next.id} />
+      </>,
+      { wrapper },
+    );
+    expect(screen.getByTestId(first.id).textContent).toBe("First");
+    expect(screen.getByTestId(next.id).textContent).toBe("missing");
+
+    await act(async () => {
+      queryClient.setQueryData([...key, "next"], {
+        pageParams: ["next"],
+        pages: [{ threads: [next], nextCursor: null }],
+      });
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId(next.id).textContent).toBe("Next"),
+    );
+    expect(
+      queryClient.getQueryData(sidebarNavigationQueryKey()),
+    ).toBeUndefined();
   });
 
   it("reads the cached bootstrap before the sidebar query has data", () => {

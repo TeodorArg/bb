@@ -313,7 +313,11 @@ export function registerThreadBaseRoutes(app: Hono, deps: AppDeps): void {
   });
 
   get(routes.sidebarPage, (context, query) => {
-    if (query.sectionId) requireThreadSection(deps, query.sectionId);
+    if (query.layout === "flat") {
+      if (query.projectId) requirePublicProject(deps.db, query.projectId);
+    } else if (query.sectionId) {
+      requireThreadSection(deps, query.sectionId);
+    }
     const { rows, nextCursor } = readSidebarThreadPage(deps, query);
     return context.json({
       threads: toThreadListEntryResponses(deps, { threads: rows }),

@@ -114,7 +114,9 @@ const THREAD_WAIT_REQUEST_MS = 30_000;
 
 export interface SidebarThreadPageArgs {
   cursor?: string;
+  layout?: "flat";
   limit?: number;
+  projectId?: string;
   sectionId?: string;
   unsectioned?: boolean;
   signal?: AbortSignal;
@@ -1809,6 +1811,10 @@ export function createThreadsArea(args: CreateSdkAreaArgs): ThreadsArea {
           {
             query: {
               ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+              ...(input.layout === undefined ? {} : { layout: input.layout }),
+              ...(input.projectId === undefined
+                ? {}
+                : { projectId: input.projectId }),
               ...(input.sectionId === undefined
                 ? {}
                 : { sectionId: input.sectionId }),

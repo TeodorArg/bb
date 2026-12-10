@@ -107,6 +107,40 @@ afterEach(() => {
 });
 
 describe("PluginAppOverlays", () => {
+  it("lets overlays skip legacy rows when the selected thread list owns paging", () => {
+    function Overlay({
+      experimental_skipLegacySidebarThreads,
+    }: {
+      experimental_skipLegacySidebarThreads?: boolean;
+    }) {
+      return (
+        <div>
+          {experimental_skipLegacySidebarThreads
+            ? "pager owns rows"
+            : "legacy rows"}
+        </div>
+      );
+    }
+    setPluginSlotRegistrations(
+      "overlay",
+      registrationSet({
+        appOverlays: [{ id: "overlay", component: Overlay }],
+      }),
+    );
+    const { rerender } = render(
+      <MemoryRouter>
+        <PluginAppOverlays />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("legacy rows")).toBeDefined();
+    rerender(
+      <MemoryRouter>
+        <PluginAppOverlays skipLegacySidebarThreads />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("pager owns rows")).toBeDefined();
+  });
+
   it("does not render an existing overlay when another one registers", () => {
     const firstRender = vi.fn();
     function First() {

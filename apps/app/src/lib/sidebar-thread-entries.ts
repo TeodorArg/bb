@@ -9,10 +9,12 @@ import {
 import type { ThreadListEntry } from "@bb/domain";
 import type {
   SidebarBootstrapResponse,
+  SidebarThreadPageResponse,
   ThreadListResponse,
 } from "@bb/server-contract";
 import {
   archivedThreadsListQueryKey,
+  flatSidebarPagesQueryKeyPrefix,
   sidebarNavigationQueryKey,
 } from "@/hooks/queries/query-keys";
 import { readCachedSidebarBootstrap } from "./sidebar-bootstrap-cache";
@@ -74,6 +76,48 @@ function mergeArchivedEntries(
   return merged;
 }
 
+type FlatPageData =
+  | SidebarThreadPageResponse
+  | InfiniteData<SidebarThreadPageResponse>;
+
+const flatEntryMaps = new WeakMap<
+  QueryClient,
+  { base: ThreadEntries; data: readonly FlatPageData[]; result: ThreadEntries }
+>();
+
+function mergeFlatEntries(
+  queryClient: QueryClient,
+  base: ThreadEntries,
+): ThreadEntries {
+  const data = queryClient
+    .getQueriesData<FlatPageData>({
+      queryKey: flatSidebarPagesQueryKeyPrefix(),
+    })
+    .sort(
+      ([a], [b]) =>
+        (queryClient.getQueryState(a)?.dataUpdatedAt ?? 0) -
+        (queryClient.getQueryState(b)?.dataUpdatedAt ?? 0),
+    )
+    .flatMap(([, page]) => (page === undefined ? [] : [page]));
+  if (data.length === 0) return base;
+  const cached = flatEntryMaps.get(queryClient);
+  if (
+    cached?.base === base &&
+    data.length === cached.data.length &&
+    data.every((entry, index) => cached.data[index] === entry)
+  ) {
+    return cached.result;
+  }
+  const result = new Map(base);
+  for (const entry of data) {
+    for (const page of "pages" in entry ? entry.pages : [entry]) {
+      for (const thread of page.threads) result.set(thread.id, thread);
+    }
+  }
+  flatEntryMaps.set(queryClient, { base, data, result });
+  return result;
+}
+
 function readSidebarThreadEntries(queryClient: QueryClient): ThreadEntries {
   const navigation =
     queryClient.getQueryData<SidebarBootstrapResponse>(
@@ -83,7 +127,7 @@ function readSidebarThreadEntries(queryClient: QueryClient): ThreadEntries {
     readCachedSidebarBootstrap() ??
     undefined;
   return mergeArchivedEntries(
-    threadEntryMapFor(navigation),
+    mergeFlatEntries(queryClient, threadEntryMapFor(navigation)),
     queryClient.getQueryData<ArchivedThreadsData>(
       archivedThreadsListQueryKey({}),
     ),

@@ -112,6 +112,7 @@ import {
   type SidebarProject,
 } from "@/hooks/queries/project-queries";
 import { useSidebarNavigation } from "@/hooks/queries/sidebar-navigation-query";
+import { useThreadListNavigationPreference } from "@/components/sidebar/threadListProvider";
 import { useSystemConfig } from "@/hooks/queries/system-queries";
 import type { CommandSuggestionSource } from "@/hooks/useCommandSuggestions";
 import {
@@ -802,7 +803,12 @@ export function NewThreadComposer({
       ? undefined
       : `${focusRequest ?? ""}:${localPromptBoxFocusRequest ?? ""}`;
 
-  const sidebarNavigationQuery = useSidebarNavigation();
+  const { waitingForThreadList, metadataOnly } =
+    useThreadListNavigationPreference();
+  const sidebarNavigationQuery = useSidebarNavigation({
+    enabled: !waitingForThreadList,
+    view: metadataOnly ? "metadata" : undefined,
+  });
   const projects = useMemo(
     () => sidebarNavigationQuery.data?.projects.map(stripProjectThreads),
     [sidebarNavigationQuery.data],

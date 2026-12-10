@@ -1,5 +1,6 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
+import { useThreadListNavigationPreference } from "@/components/sidebar/threadListProvider";
 import { PERSONAL_PROJECT_ID, type ThreadListEntry } from "@bb/domain";
 import {
   DEFAULT_SIDEBAR_THREAD_PAGE_LIMIT,
@@ -18,6 +19,7 @@ import type { QueryOptions } from "./query-helpers";
 import { useSystemConfig } from "./system-queries";
 import {
   compactSidebarNavigationQueryKey,
+  sidebarNavigationMetadataQueryKey,
   sidebarNavigationQueryKey,
 } from "./query-keys";
 import { REALTIME_OWNED_STATIC_CACHE_QUERY_POLICY } from "./query-policies";
@@ -30,16 +32,17 @@ import {
 
 function fetchSidebarNavigation(
   signal?: AbortSignal,
-  compact = false,
+  view: SidebarNavigationOptions["view"] = "full",
   limit = DEFAULT_SIDEBAR_THREAD_PAGE_LIMIT,
 ): Promise<SidebarBootstrapResponse> {
   return request<SidebarBootstrapResponse>(
     apiClient["sidebar-bootstrap"].$get(
-      compact
+      view !== "full"
         ? {
             query: {
-              view: "compact",
-              ...(limit === DEFAULT_SIDEBAR_THREAD_PAGE_LIMIT
+              view,
+              ...(view === "metadata" ||
+              limit === DEFAULT_SIDEBAR_THREAD_PAGE_LIMIT
                 ? {}
                 : { limit: String(limit) }),
               ...(typeof window !== "undefined" &&
@@ -55,13 +58,14 @@ function fetchSidebarNavigation(
 }
 
 interface SidebarNavigationOptions extends QueryOptions {
-  view?: "full" | "compact";
+  view?: "full" | "compact" | "metadata";
   limit?: number;
 }
 
 export function useSidebarNavigation(options?: SidebarNavigationOptions) {
   const requested = options?.enabled ?? true;
-  const wantsCompact = options?.view !== "full";
+  const metadata = options?.view === "metadata";
+  const wantsCompact = !metadata && options?.view !== "full";
   const limit = options?.limit ?? DEFAULT_SIDEBAR_THREAD_PAGE_LIMIT;
   const replayCompact = limit === DEFAULT_SIDEBAR_THREAD_PAGE_LIMIT;
   const config = useSystemConfig({ enabled: requested && wantsCompact });
@@ -75,20 +79,23 @@ export function useSidebarNavigation(options?: SidebarNavigationOptions) {
   useThreadListRealtimeSubscription({ enabled });
 
   return useQuery<SidebarBootstrapResponse>({
-    queryKey:
-      compact || waitingForExperiment
+    queryKey: metadata
+      ? sidebarNavigationMetadataQueryKey()
+      : compact || waitingForExperiment
         ? compactSidebarNavigationQueryKey(limit)
         : sidebarNavigationQueryKey(),
     queryFn: async ({ signal }) => {
-      const response = await fetchSidebarNavigation(signal, compact, limit);
-      if (!compact) writeCachedSidebarBootstrap(response);
-      else if (replayCompact) writeCachedCompactSidebarBootstrap(response);
+      const view = metadata ? "metadata" : compact ? "compact" : "full";
+      const response = await fetchSidebarNavigation(signal, view, limit);
+      if (view === "full") writeCachedSidebarBootstrap(response);
+      else if (view === "compact" && replayCompact)
+        writeCachedCompactSidebarBootstrap(response);
       return response;
     },
     enabled,
     ...REALTIME_OWNED_STATIC_CACHE_QUERY_POLICY,
     placeholderData: () => {
-      if (!requested || waitingForExperiment) return undefined;
+      if (!requested || waitingForExperiment || metadata) return undefined;
       if (!compact) return readCachedSidebarBootstrap() ?? undefined;
       return replayCompact
         ? (readCachedCompactSidebarBootstrap() ?? undefined)
@@ -100,7 +107,12 @@ export function useSidebarNavigation(options?: SidebarNavigationOptions) {
 export function useProjectDisplayName(
   projectId: string | undefined,
 ): string | undefined {
-  const { data } = useSidebarNavigation({ enabled: Boolean(projectId) });
+  const { waitingForThreadList, metadataOnly } =
+    useThreadListNavigationPreference();
+  const { data } = useSidebarNavigation({
+    enabled: Boolean(projectId) && !waitingForThreadList,
+    view: metadataOnly ? "metadata" : undefined,
+  });
   if (!data || !projectId) {
     return undefined;
   }

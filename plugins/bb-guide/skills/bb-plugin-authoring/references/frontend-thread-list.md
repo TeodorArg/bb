@@ -143,6 +143,22 @@ To read active threads in one project rather than the global list, use
 `sourceThreadId` to narrow it to a relationship. Set
 `experimental_enabled: false` to defer loading while your list is not ready.
 
+To page individual rows, pass `experimental_paginateActive: "flat"` with a
+`limit` and optionally `experimental_projectFilter: { projectId }`. The server
+returns at most that many visible, unarchived rows, with active threads first
+and newer threads first within each status group. Use `experimental_page`
+to request more. Flat reads accept a project filter without parent or source
+relationship filters. An unscoped flat read still supplies projects, sections,
+and `experimental_activeProjectIds` when `experimental_enabled` is false.
+
+A thread-list replacement that owns its row loading can register
+`experimental_pagedThreads: true`. While that replacement is selected, the
+shell loads sidebar metadata without thread rows. The replacement component
+receives `experimental_pagedThreads: true` on hosts that support this
+registration option. App overlays can use
+`experimental_skipLegacySidebarThreads` to avoid a legacy sidebar read when
+the provider is still loading or owns its row loading.
+
 Archive and delete go through bb's thread menu (below), which owns the
 confirmations: archiving a thread with children asks first and counts them,
 and deletion always asks.

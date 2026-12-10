@@ -228,3 +228,11 @@ restrict the list, and keep the same filter across pages. The limit counts
 roots; visible children are returned with their parent. The app plugin hook
 `experimental_useSidebarThreads({ experimental_paginateActive: true, limit: 25 })`
 can set the size of the initial and subsequent active pages.
+
+For an individual-thread list, run
+`bb thread sidebar-page --flat --project <id> --limit 10 --json`.
+Omit `--project` for all projects. Each page counts visible, unarchived
+threads individually, including pinned threads and children. Running threads
+come first, then newest threads first. Pass the same `--flat` and project
+filter with each continuation cursor. The SDK equivalent is
+`threads.sidebarPage({ layout: "flat", projectId, limit: 10 })`.

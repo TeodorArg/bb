@@ -162,6 +162,36 @@ describe("useSidebarNavigation", () => {
     },
   );
 
+  it("shares metadata without waiting for or enabling sidebar pagination", async () => {
+    const readConfig = vi
+      .spyOn(sdk.system, "config")
+      .mockImplementation(pendingForever);
+    const metadata = {
+      ...BOOTSTRAP,
+      page: { nextCursor: null, hasUnread: true, pendingCount: 1 },
+    };
+    vi.mocked(request).mockResolvedValue(metadata);
+    const { wrapper } = viewportHarness(false);
+    const { result } = renderHook(
+      () => [
+        useSidebarNavigation({ view: "metadata" }),
+        useSidebarNavigation({ view: "metadata" }),
+      ],
+      { wrapper },
+    );
+    await waitFor(() =>
+      expect(result.current.map((read) => read.data)).toEqual([
+        metadata,
+        metadata,
+      ]),
+    );
+    expect(apiClient["sidebar-bootstrap"].$get).toHaveBeenCalledExactlyOnceWith(
+      { query: { view: "metadata" } },
+      expect.anything(),
+    );
+    expect(readConfig).not.toHaveBeenCalled();
+  });
+
   it("keeps custom bootstrap and continuation pages separate from the default size", async () => {
     const continuation = makeThreadListEntry({
       id: "thr_twentyfive",

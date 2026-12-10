@@ -1290,13 +1290,16 @@ export function collectPluginAppRegistrations(
         sidebarFooterItems.push(adaptSidebarFooterAction(legacyRegistration));
       },
       experimental_threadList(registration) {
-        collected.threadLists.push(
-          collectTitledComponent(
+        collected.threadLists.push({
+          ...collectTitledComponent(
             "slots.experimental_threadList",
             seenIds.threadList,
             registration,
           ),
-        );
+          ...(registration.experimental_pagedThreads === true
+            ? { experimental_pagedThreads: true }
+            : {}),
+        });
       },
       experimental_sidebarNavigation(registration) {
         const kind = "slots.experimental_sidebarNavigation";

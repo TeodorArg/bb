@@ -706,6 +706,29 @@ export function sidebarNavigationQueryKey(): SidebarNavigationQueryKey {
   return [SIDEBAR_NAVIGATION_QUERY_KEY];
 }
 
+export function sidebarNavigationMetadataQueryKey() {
+  return [SIDEBAR_NAVIGATION_QUERY_KEY, "metadata"] as const;
+}
+
+export function flatSidebarPagesQueryKeyPrefix() {
+  return [SIDEBAR_NAVIGATION_QUERY_KEY, "flat-pages"] as const;
+}
+
+export function flatSidebarPagesQueryKey(
+  projectId: string | undefined,
+  limit: number,
+) {
+  return [
+    ...flatSidebarPagesQueryKeyPrefix(),
+    projectId ?? null,
+    limit,
+  ] as const;
+}
+
+export function sidebarActiveProjectCountsQueryKey() {
+  return [SIDEBAR_NAVIGATION_QUERY_KEY, "active-project-counts"] as const;
+}
+
 export function compactSidebarNavigationQueryKey(
   limit = DEFAULT_SIDEBAR_THREAD_PAGE_LIMIT,
 ) {

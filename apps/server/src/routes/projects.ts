@@ -295,14 +295,17 @@ function buildSidebarBootstrapResponse(
     );
   }
   const publicProjects = listPublicProjects(deps.db);
-  if (query.view === "compact") {
-    const { rows, nextCursor } = readSidebarThreadPage(deps, {
-      limit: query.limit,
-    });
+  if (query.view !== undefined) {
+    const { rows, nextCursor } =
+      query.view === "compact"
+        ? readSidebarThreadPage(deps, { limit: query.limit })
+        : { rows: [], nextCursor: null };
     const [personal, ...projects] = buildProjectsWithThreadsResponseFromRows(
       deps,
       [personalProject, ...publicProjects],
-      [...listPinnedSidebarThreads(deps.db), ...rows],
+      query.view === "compact"
+        ? [...listPinnedSidebarThreads(deps.db), ...rows]
+        : rows,
     );
     if (!personal) throw new Error("Personal project response was not built");
     const attention =

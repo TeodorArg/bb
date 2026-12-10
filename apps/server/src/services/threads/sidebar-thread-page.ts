@@ -14,19 +14,31 @@ const cursorSchema = z.object({
   attentionAt: z.number().int(),
   createdAt: z.number().int(),
   id: z.string().min(1),
+  layout: z.literal("flat").optional(),
+  projectId: z.string().min(1).optional(),
   sectionId: z.string().nullable().optional(),
 });
 
 function decodeCursor(
   value: string | undefined,
-  sectionId: string | null | undefined,
+  scope: Pick<
+    z.infer<typeof cursorSchema>,
+    "layout" | "projectId" | "sectionId"
+  >,
 ) {
   if (value === undefined) return null;
   try {
     const result = cursorSchema.parse(
       JSON.parse(Buffer.from(value, "base64url").toString("utf8")),
     );
-    if (result.sectionId === sectionId) return result;
+    if (
+      result.layout === scope.layout &&
+      result.projectId === scope.projectId &&
+      result.sectionId === scope.sectionId &&
+      (result.layout !== "flat" || result.attentionAt === 0)
+    ) {
+      return result;
+    }
   } catch {}
   throw new ApiError(400, "invalid_request", "Invalid sidebar page cursor");
 }
@@ -42,23 +54,43 @@ export function readSidebarThreadPage(
       "sectionId and unsectioned cannot be used together",
     );
   }
+  if (
+    query.layout === "flat" &&
+    (query.sectionId !== undefined || query.unsectioned)
+  ) {
+    throw new ApiError(
+      400,
+      "invalid_request",
+      "sectionId and unsectioned are unavailable in the flat layout",
+    );
+  }
+  if (query.projectId !== undefined && query.layout !== "flat") {
+    throw new ApiError(
+      400,
+      "invalid_request",
+      "projectId requires the flat layout",
+    );
+  }
   const sectionId = query.unsectioned === "true" ? null : query.sectionId;
+  const scope = { layout: query.layout, projectId: query.projectId, sectionId };
   const { threads, nextCursor } = listSidebarThreadPage(deps.db, {
-    cursor: decodeCursor(query.cursor, sectionId),
+    cursor: decodeCursor(query.cursor, scope),
     limit: parseBoundedPositiveOptionalInteger({
       name: "limit",
       value: query.limit,
       defaultValue: DEFAULT_SIDEBAR_THREAD_PAGE_LIMIT,
       max: MAX_SIDEBAR_THREAD_PAGE_LIMIT,
     }),
-    ...(sectionId !== undefined ? { sectionId } : {}),
+    ...(query.layout === "flat"
+      ? { layout: query.layout, projectId: query.projectId }
+      : { sectionId }),
   });
   return {
     rows: threads,
     nextCursor:
       nextCursor === null
         ? null
-        : Buffer.from(JSON.stringify({ ...nextCursor, sectionId })).toString(
+        : Buffer.from(JSON.stringify({ ...nextCursor, ...scope })).toString(
             "base64url",
           ),
   };

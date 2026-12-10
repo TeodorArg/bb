@@ -555,6 +555,8 @@ export const sidebarThreadPageQuerySchema = z.object({
     .max(512)
     .regex(/^[A-Za-z0-9_-]+$/)
     .optional(),
+  layout: z.literal("flat").optional(),
+  projectId: z.string().min(1).optional(),
   sectionId: z.string().min(1).optional(),
   unsectioned: z.literal("true").optional(),
   limit: z.string().regex(/^\d+$/).optional(),

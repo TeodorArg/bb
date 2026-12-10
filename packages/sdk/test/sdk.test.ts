@@ -454,6 +454,31 @@ describe("@bb/sdk", () => {
     ]);
   });
 
+  it("requests sidebar metadata and a flat page in the selected project", async () => {
+    const queue = createFetchQueue([
+      { body: {} },
+      { body: { threads: [], nextCursor: null } },
+    ]);
+    const sdk = createBbSdk({
+      transport: createHttpTransport({
+        baseUrl: "http://bb.test",
+        fetch: queue.fetch,
+        runtime: "node",
+      }),
+    });
+    await sdk.projects.sidebarBootstrap({ view: "metadata", attention: "ids" });
+    await sdk.threads.sidebarPage({
+      layout: "flat",
+      projectId: "project-a",
+      cursor: "next",
+      limit: 10,
+    });
+    expect(queue.requests.map(({ url }) => url)).toEqual([
+      "http://bb.test/api/v1/sidebar-bootstrap?view=metadata&attention=ids",
+      "http://bb.test/api/v1/threads/sidebar-page?cursor=next&layout=flat&projectId=project-a&limit=10",
+    ]);
+  });
+
   it("sends a complete appearance selection through the theme transport", async () => {
     const appearance = {
       themeId: "nord",

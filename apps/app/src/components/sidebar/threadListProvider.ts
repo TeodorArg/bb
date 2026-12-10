@@ -20,15 +20,29 @@ const rememberedThreadList = createRememberedAutomatic(
   "bb.thread-list-resolved",
 );
 
-export function useThreadListReplacement(): ExclusiveResolution<PluginThreadListSlot> {
+function useResolvedThreadListReplacement(): ExclusiveResolution<PluginThreadListSlot> {
   const threadLists = usePluginSlotKind("threadLists");
   const preference = useAtomValue(threadListProviderAtom);
-  const resolved = useExclusiveResolution(
+  return useExclusiveResolution(
     threadLists,
     preference,
     PLUGIN_ONLY_RULE,
     rememberedThreadList,
   );
+}
+
+export function useThreadListNavigationPreference() {
+  const resolved = useResolvedThreadListReplacement();
+  return {
+    waitingForThreadList: resolved.kind === "loading",
+    metadataOnly:
+      resolved.kind === "plugin" &&
+      resolved.registration.experimental_pagedThreads === true,
+  };
+}
+
+export function useThreadListReplacement(): ExclusiveResolution<PluginThreadListSlot> {
+  const resolved = useResolvedThreadListReplacement();
   useRememberSurfaceProvider(
     "thread-list",
     resolved.kind === "plugin" ? resolved.registration.pluginId : null,

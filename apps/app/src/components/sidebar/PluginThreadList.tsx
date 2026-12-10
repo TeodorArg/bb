@@ -101,6 +101,14 @@ function PluginThreadList({
     experimental_scrollElement: scrollElement,
     searchQuery: "",
   };
+  const listPagingProps =
+    registration.experimental_pagedThreads === true
+      ? { experimental_pagedThreads: true as const }
+      : {};
+  const fallbackPagingProps =
+    fallback?.experimental_pagedThreads === true
+      ? { experimental_pagedThreads: true as const }
+      : {};
   const List = registration.component;
   const FallbackList = fallback?.component;
   const crashedPlaceholder = (
@@ -129,13 +137,13 @@ function PluginThreadList({
             slotId={fallback.id}
             crashFallback={crashedPlaceholder}
           >
-            <FallbackList {...listProps} />
+            <FallbackList {...listProps} {...fallbackPagingProps} />
           </PluginSlotMount>
         )
       }
       onCrash={handleCrash}
     >
-      <List {...listProps} />
+      <List {...listProps} {...listPagingProps} />
     </PluginSlotMount>
   );
 }

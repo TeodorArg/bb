@@ -123,13 +123,11 @@ export type InternalDoNotUseSetupFailureDetail =
   | "superseded"
   | "other";
 
-/**
- * Props passed to an `experimental_appOverlay` component.
- *
- * Deliberately empty while the component reads live app state through SDK
- * hooks; versioned additive like the other slot props.
- */
-export interface ExperimentalAppOverlayProps {}
+/** Props passed to an `experimental_appOverlay` component. */
+export interface ExperimentalAppOverlayProps {
+  /** The provider is loading or owns its row queries; skip eager sidebar reads. */
+  experimental_skipLegacySidebarThreads?: boolean;
+}
 
 /**
  * Props passed to an `internal_DO_NOT_USE_setupGuideSection` component.
@@ -613,6 +611,8 @@ export interface PluginThreadListProps {
    * Experimental: see docs/api_to_audit.md.
    */
   experimental_scrollElement: HTMLElement;
+  /** The selected host supports this registration's paged thread loading. */
+  experimental_pagedThreads?: true;
   /**
    * @internal Retired: the sidebar search field was removed and the quick
    * palette owns thread search. The host still passes "" so lists built
@@ -1667,6 +1667,8 @@ export interface PluginSidebarThreadsState {
   threads: readonly PluginSidebarThread[];
   experimental_hosts?: readonly { id: string; name: string }[];
   projects: readonly PluginSidebarProject[];
+  /** Project IDs with a visible running thread, on an unscoped flat read. */
+  experimental_activeProjectIds?: readonly string[];
   /** Every section, in the server's order (creation order). */
   sections: readonly PluginSidebarSection[];
 }
@@ -3221,6 +3223,11 @@ export interface PluginThreadListRegistration {
   title: string;
   /** Optional one-line description shown with the provider choice. */
   description?: string;
+  /**
+   * This list owns thread loading. The host only loads sidebar project,
+   * section, and attention metadata while this replacement is selected.
+   */
+  experimental_pagedThreads?: boolean;
   component: ComponentType<PluginThreadListProps>;
 }
 
@@ -7001,6 +7008,8 @@ export interface PluginSdkApp {
    * using the same options.
    *
    * Active threads are uncapped unless experimental_paginateActive is set.
+   * Unscoped flat reads retain project and section metadata when
+   * experimental_enabled is false, without loading thread rows.
    * Opting into archived threads uses the host
    * archive query; request more pages through `experimental_archived`.
    * `threads` contains the selected lifecycles across loaded pages. Thread
@@ -7015,9 +7024,14 @@ export interface PluginSdkApp {
   experimental_useSidebarThreads(options?: {
     /** Defaults to active threads only. An empty selection also means active. */
     experimental_lifecycles?: readonly ("active" | "archived")[];
-    /** Read pinned trees and one page of recent active roots. */
-    experimental_paginateActive?: boolean;
-    /** Unpinned active roots per page (default 50, max 100); only used when paginating. */
+    /**
+     * Read pinned trees and recent active roots with true, or request a flat
+     * page of visible, unarchived rows with "flat". Flat pages accept a
+     * projectId filter and sort active rows first, then newest first. Parent
+     * and source relationship filters are not supported in flat mode.
+     */
+    experimental_paginateActive?: boolean | "flat";
+    /** Rows per flat page or unpinned roots per tree page (default 50, max 100). */
     limit?: number;
     experimental_enabled?: boolean;
     /** Read only active threads in one project, optionally related to a thread. */

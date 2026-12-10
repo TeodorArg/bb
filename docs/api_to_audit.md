@@ -4441,6 +4441,15 @@ The read hook now also supports `experimental_paginateActive` with a `limit`
 `experimental_enabled` to defer loading and `experimental_projectFilter` for
 active reads scoped to a project or a parent/source relationship.
 
+The `"flat"` pagination mode supports global and project-scoped reads.
+It returns individual visible, unarchived rows in active-first creation order
+and uses the same continuation controls. The global read exposes active project
+IDs and can load metadata with thread pages disabled. A replacement list can
+register `experimental_pagedThreads: true` to share the shell's metadata-only
+bootstrap. That capability is echoed in the replacement component props.
+App overlays receive `experimental_skipLegacySidebarThreads` while provider
+selection is pending or the selected list owns row paging.
+
 Docs: `frontend-thread-list.md`.
 
 ## `PluginSidebarThread.experimental_workEnvironmentIds` (`@get-bb/plugin-sdk/app`)
