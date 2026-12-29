@@ -567,6 +567,9 @@ export function createPluginRuntime(context: PluginRuntimeContext) {
       ),
     },
   );
+  contexts.follow("automations/archive-guard", (provider, pluginId) =>
+    deps.automationArchiveGuard?.connect(provider, pluginId),
+  );
   contexts.follow("ai-services", (provider) =>
     deps.aiServices.connect(provider),
   );

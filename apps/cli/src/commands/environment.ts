@@ -654,7 +654,7 @@ export function registerEnvironmentCommands(
 
   environment
     .command("archive-threads <id>")
-    .description("Archive every active thread in an environment")
+    .description("Archive active threads in an environment")
     .option("--json", "Print machine-readable JSON output")
     .action(
       action(async (id: string, opts: EnvironmentCommitCommandOptions) => {
@@ -663,10 +663,28 @@ export function registerEnvironmentCommands(
         ).environments.archiveThreads({
           environmentId: id,
         });
+        if (
+          result.skippedThreadIds?.length &&
+          !result.archivedThreadIds.length
+        ) {
+          const message = `Skipped thread roots because their archive cascades include enabled automation targets: ${result.skippedThreadIds.join(", ")}`;
+          const error = { code: "automation_target_protected", message };
+          reportCommandResult(
+            opts,
+            { ...result, ok: false, error },
+            { text: [], failure: { ...error, hint: null } },
+          );
+          return;
+        }
         if (outputJson(opts, result)) return;
         console.log(
           `Archived ${result.archivedThreadIds.length} thread(s) in environment ${id}`,
         );
+        if (result.skippedThreadIds?.length) {
+          console.log(
+            `Skipped thread roots whose archive cascade includes an enabled automation target: ${result.skippedThreadIds.join(", ")}`,
+          );
+        }
       }),
     );
 }

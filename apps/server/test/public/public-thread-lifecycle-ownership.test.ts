@@ -317,9 +317,10 @@ it("environment archival stops cross-environment lifecycle dependents on their o
       threadId: deleted.id,
       deletedAt: 100,
     });
-    const archivedIds = archiveEnvironmentThreads(harness.deps, {
-      environment: ownerEnvironment,
-    });
+    const { archivedThreadIds: archivedIds } = archiveEnvironmentThreads(
+      harness.deps,
+      { environment: ownerEnvironment },
+    );
     expect(archivedIds).toEqual(
       expect.arrayContaining([sidebarChild.id, hiddenFork.id]),
     );

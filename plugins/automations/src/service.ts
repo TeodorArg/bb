@@ -13,6 +13,7 @@ import {
   listAutomationsForProject,
   listAutomationsTargetingThread,
   listRunningAutomationRunsByThread,
+  parseAutomationExecution,
   setAutomationEnabled,
   toAutomationResponse,
   toAutomationRunResponse,
@@ -638,8 +639,18 @@ export function createAutomationService(args: {
   db: Db;
   pluginDataDir: string;
   scriptRuns: ScriptRunScope;
+  assertActiveTarget?: (threadId: string) => void;
 }) {
   const { bb, db, pluginDataDir, scriptRuns } = args;
+  function assertEnabledTarget(
+    enabled: boolean,
+    threadId: string | null | undefined,
+  ) {
+    if (!enabled || !threadId) return;
+    if (!args.assertActiveTarget)
+      throw new Error("Automation target verification is unavailable");
+    args.assertActiveTarget(threadId);
+  }
 
   return {
     async overview() {
@@ -713,6 +724,12 @@ export function createAutomationService(args: {
       });
       let created: AutomationRow;
       try {
+        assertEnabledTarget(
+          payload.enabled,
+          stored.execution.mode === "agent"
+            ? stored.execution.targetThreadId
+            : null,
+        );
         created = createAutomation(db, {
           id: automationId,
           projectId: payload.projectId,
@@ -856,6 +873,17 @@ export function createAutomationService(args: {
       }
       let updated: AutomationRow | null;
       try {
+        const latest = requireProjectAutomation(db, input);
+        const execution =
+          patch.execution ?? parseAutomationExecution(latest.execution);
+        const target =
+          patch.targetThreadId !== undefined
+            ? patch.targetThreadId
+            : execution.mode === "agent"
+              ? (execution.targetThreadId ?? null)
+              : null;
+        if (target !== latest.targetThreadId)
+          assertEnabledTarget(latest.enabled, target);
         updated = updateAutomation(db, {
           projectId: input.projectId,
           automationId: input.automationId,
@@ -935,6 +963,7 @@ export function createAutomationService(args: {
       const { trigger } = canonical;
       const now = Date.now();
       validateTrigger(trigger, now);
+      assertEnabledTarget(true, current.targetThreadId);
       const updated = setAutomationEnabled(db, {
         projectId: input.projectId,
         automationId: current.id,

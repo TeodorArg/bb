@@ -97,8 +97,12 @@ Background tasks:
   bb thread archive [id]                   Archive a thread (and children/hidden forks)
     --self                                 Archive current thread
 
-  Archiving an already-archived thread keeps its original archive time and
-  prints when it was archived; `--json` reports `alreadyArchived` and
+  If the archive cascade includes an enabled automation target, the requested
+  thread is skipped and the command exits non-zero. The error identifies the
+  thread. With `--json`, the result has `ok: false`, an `error`, and the thread
+  ID in `skippedThreadIds`. It omits `alreadyArchived` and `archivedAt`.
+  Otherwise, archiving an already-archived thread keeps its original archive
+  time and prints when it was archived; `--json` reports `alreadyArchived` and
   `archivedAt`. The server logs each archive and unarchive with the thread IDs
   and the caller: app, plugin, API, the agent of a thread (CLI with a
   BB_THREAD_ID and its matching BB_THREAD_TOKEN), or CLI (with any unverified

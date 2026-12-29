@@ -1,4 +1,5 @@
 import type { PromptHistory } from "../prompt-history.js";
+import type { AutomationArchiveGuard } from "../threads/automation-archive-guard.js";
 import type { EnvironmentRemoval, DynamicToolNamespace } from "@bb/domain";
 import type { MachineEnrollmentService } from "../machines/machine-services.js";
 import type { AiServices } from "../ai/ai-services.js";
@@ -98,6 +99,7 @@ export interface PluginServiceDeps {
   agentSkills?: Pick<AgentSkills, "connect">;
   skillRegistry?: Pick<SkillRegistry, "connect">;
   promptHistory?: Pick<PromptHistory, "connect">;
+  automationArchiveGuard?: Pick<AutomationArchiveGuard, "connect">;
   terminalSessions?: Pick<TerminalSessions, "connect" | "shellsFor">;
   onSettingsChanged?: (pluginId: string) => void;
   onPluginsChanged?: () => void;

@@ -38,6 +38,7 @@ export function testDatabase(
       id TEXT PRIMARY KEY,
       project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
       environment_id TEXT REFERENCES environments(id) ON DELETE SET NULL,
+      archived_at INTEGER,
       deleted_at INTEGER
     );
   `);

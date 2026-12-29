@@ -51,6 +51,11 @@ interface ArchiveThreadAndChildrenArgs {
   parentThread: Thread;
 }
 
+interface ArchiveResult {
+  archivedThreadIds: string[];
+  skippedThreadIds?: string[];
+}
+
 function archiveThreadWithLifecycleEffects(
   deps: AppDeps,
   args: ArchiveThreadWithLifecycleEffectsArgs,
@@ -105,7 +110,7 @@ function archiveThreadWithLifecycleEffects(
 export function archiveEnvironmentThreads(
   deps: AppDeps,
   args: ArchiveEnvironmentThreadsArgs,
-): string[] {
+): ArchiveResult {
   const roots = listLiveThreadsInEnvironment(deps.db, {
     environmentId: args.environment.id,
   });
@@ -119,7 +124,7 @@ export function archiveEnvironmentThreads(
 export function archiveThreadAndChildren(
   deps: AppDeps,
   args: ArchiveThreadAndChildrenArgs,
-): string[] {
+): ArchiveResult {
   const environment = resolveThreadHostCommandEnvironment({
     db: deps.db,
     thread: args.parentThread,
@@ -139,9 +144,32 @@ function archiveThreadTrees(
   resolveEnvironment: (
     thread: ArchiveThreadWithLifecycleEffectsArgs["thread"],
   ) => ArchiveThreadEnvironment | null,
-): string[] {
-  const threads = listArchiveCandidates(deps.db, roots);
-  for (const root of roots) archiveThread(deps.db, deps.hub, root.id);
+): ArchiveResult {
+  if (roots.length === 0) return { archivedThreadIds: [] };
+  const parents = new Map<string, Set<string>>();
+  const candidates = listArchiveCandidates(deps.db, roots, parents);
+  const unsafe = deps.automationArchiveGuard.protectedTargets(
+    candidates.map((thread) => thread.id),
+  );
+  const pending = [...unsafe];
+  while (pending.length > 0) {
+    const id = pending.pop()!;
+    for (const parent of parents.get(id) ?? []) {
+      if (unsafe.has(parent)) continue;
+      unsafe.add(parent);
+      pending.push(parent);
+    }
+  }
+  const safeRoots = roots.filter((root) => !unsafe.has(root.id));
+  const skippedThreadIds = [
+    ...new Set(
+      roots.filter((root) => unsafe.has(root.id)).map((root) => root.id),
+    ),
+  ];
+  const threads = skippedThreadIds.length
+    ? listArchiveCandidates(deps.db, safeRoots)
+    : candidates;
+  for (const root of safeRoots) archiveThread(deps.db, deps.hub, root.id);
   const archivedThreadIds: string[] = [];
 
   for (const thread of threads) {
@@ -162,7 +190,10 @@ function archiveThreadTrees(
     archivedThreadIds.push(result.id);
   }
 
-  return archivedThreadIds;
+  return {
+    archivedThreadIds,
+    ...(skippedThreadIds.length ? { skippedThreadIds } : {}),
+  };
 }
 
 export function listArchiveCascadeThreadIds(
@@ -187,7 +218,11 @@ export function countUnarchivedThreadDescendants(
   return listArchiveCascadeThreadIds(db, thread).length;
 }
 
-function listArchiveCandidates(db: AppDeps["db"], roots: Thread[]) {
+function listArchiveCandidates(
+  db: AppDeps["db"],
+  roots: Thread[],
+  parents?: Map<string, Set<string>>,
+) {
   type ArchiveCandidate = Pick<
     Thread,
     | "id"
@@ -228,6 +263,11 @@ function listArchiveCandidates(db: AppDeps["db"], roots: Thread[]) {
       }),
     ];
     for (const descendant of descendants.reverse()) {
+      if (parents) {
+        const owners = parents.get(descendant.id) ?? new Set<string>();
+        owners.add(thread.id);
+        parents.set(descendant.id, owners);
+      }
       pending.push({ thread: descendant, expanded: false });
     }
   }

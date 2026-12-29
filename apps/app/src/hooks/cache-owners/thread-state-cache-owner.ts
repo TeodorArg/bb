@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query";
+import { notifyManager, type QueryClient } from "@tanstack/react-query";
 import type { ThreadListEntry, ThreadWithRuntime } from "@bb/domain";
 import type {
   UpdateThreadRequest,
@@ -60,7 +60,7 @@ export interface ThreadMetadataBatchTransaction {
 
 export interface ArchiveThreadsTransaction {
   archivedThreadIds: string[];
-  prediction: ThreadEntityPrediction;
+  predictions: Map<string, ThreadEntityPrediction>;
 }
 
 export interface DeleteThreadTransaction {
@@ -348,13 +348,18 @@ function beginArchiveThreadsTransaction(
   const archivedAt = Date.now();
   return {
     archivedThreadIds,
-    prediction: beginThreadEntityPrediction(queryClient, {
-      threadIds: archivedThreadIds,
-      update: (entity) =>
-        entity.thread.archivedAt == null
-          ? withThread(entity, { archivedAt })
-          : entity,
-    }),
+    predictions: new Map(
+      archivedThreadIds.map((id) => [
+        id,
+        beginThreadEntityPrediction(queryClient, {
+          threadIds: [id],
+          update: (entity) =>
+            entity.thread.archivedAt == null
+              ? withThread(entity, { archivedAt })
+              : entity,
+        }),
+      ]),
+    ),
   };
 }
 
@@ -388,7 +393,8 @@ export function rollbackArchiveThreadsTransaction({
   queryClient: QueryClient;
   transaction: ArchiveThreadsTransaction | undefined;
 }): void {
-  transaction?.prediction.fail();
+  for (const prediction of transaction?.predictions.values() ?? [])
+    prediction.fail();
 }
 
 export function settleArchiveThreadsTransaction({
@@ -400,15 +406,24 @@ export function settleArchiveThreadsTransaction({
   response: ThreadArchiveAllResponse | undefined;
   transaction: ArchiveThreadsTransaction | undefined;
 }): void {
-  if (response !== undefined) transaction?.prediction.succeed();
+  if (response !== undefined && transaction !== undefined) {
+    const archived = new Set(response.archivedThreadIds);
+    notifyManager.batch(() => {
+      for (const [id, prediction] of transaction.predictions) {
+        if (archived.has(id)) prediction.succeed();
+        else prediction.fail();
+      }
+    });
+  }
   void queryClient.invalidateQueries({ queryKey: threadsQueryKey() });
   void queryClient.invalidateQueries({ queryKey: sidebarNavigationQueryKey() });
   void queryClient.invalidateQueries({
     queryKey: threadSearchQueryKeyPrefix(),
   });
-  for (const threadId of response?.archivedThreadIds ??
-    transaction?.archivedThreadIds ??
-    []) {
+  for (const threadId of new Set([
+    ...(response?.archivedThreadIds ?? []),
+    ...(transaction?.archivedThreadIds ?? []),
+  ])) {
     void queryClient.invalidateQueries({ queryKey: threadQueryKey(threadId) });
   }
 }

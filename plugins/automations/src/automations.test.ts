@@ -14,6 +14,8 @@ import { isAbsolute, join } from "node:path";
 import { tmpdir } from "node:os";
 import Database from "better-sqlite3";
 import { HttpError } from "@get-bb/plugin/server";
+import { testDatabase } from "@get-bb/plugin/testing/tables";
+import { assertActiveTarget } from "./target-guard.js";
 import {
   createFakePluginHost,
   startPlugin,
@@ -1747,6 +1749,8 @@ describe("automation CLI --script-file", () => {
     const pluginDataDir = await mkdtemp(join(tmpdir(), "bb-1649-data-"));
     const srcDir = await mkdtemp(join(tmpdir(), "bb-1649-src-"));
     const reads: FileReadCall[] = [];
+    const targetDatabase = testDatabase("automations");
+    targetDatabase.addThread("thr_env", { projectId: "proj_test" });
     const serviceBb = createAutomationServiceBb();
     const service = createAutomationService({
       threads: unusedThreads,
@@ -1754,6 +1758,8 @@ describe("automation CLI --script-file", () => {
       db,
       pluginDataDir,
       scriptRuns: createScriptRunScope(),
+      assertActiveTarget: (threadId) =>
+        assertActiveTarget(targetDatabase.db, threadId),
     });
     const sdk = {
       ...serviceBb.sdk,
@@ -1813,6 +1819,7 @@ describe("automation CLI --script-file", () => {
       srcDir,
       reads,
       async cleanup() {
+        targetDatabase.close();
         await rm(pluginDataDir, { recursive: true, force: true });
         await rm(srcDir, { recursive: true, force: true });
       },
@@ -2326,7 +2333,12 @@ describe("script process containment", () => {
         },
       },
     });
-    await startPlugin(entry, { bb: host.bb });
+    const targetDatabase = testDatabase("automations");
+    onTestFinished(() => targetDatabase.close());
+    await startPlugin(entry, {
+      bb: host.bb,
+      services: [targetDatabase.service],
+    });
     try {
       const automation = v.parse(
         automationDetailResponseSchema,
@@ -2355,7 +2367,7 @@ describe("script process containment", () => {
       expect(children.running()).not.toEqual([]);
 
       const reloaded = await host.harness.reload(async (bb) => {
-        await startPlugin(entry, { bb });
+        await startPlugin(entry, { bb, services: [targetDatabase.service] });
       });
       const { runs } = v.parse(
         automationRunListResponseSchema,

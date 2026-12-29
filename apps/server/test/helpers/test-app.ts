@@ -1,4 +1,5 @@
 import { createPromptHistory } from "../../src/services/prompt-history.js";
+import { createAutomationArchiveGuard } from "../../src/services/threads/automation-archive-guard.js";
 import { createStoredTimelines } from "../../src/services/threads/stored-timelines.js";
 import { createTestPromptHistory } from "./prompt-history.js";
 import { installDefaultEnvironmentProviders } from "./environment-provider.js";
@@ -18,6 +19,7 @@ import type { AddressInfo } from "node:net";
 import {
   ensurePersonalProject,
   getAppSettings,
+  getInstalledPlugin,
   getDisabledProviderIds,
   getAutoAppUpdate,
   getSkippedAppUpdate,
@@ -392,6 +394,21 @@ export async function createTestAppHarness(
     },
   });
   const walCheckpointer = startWalCheckpointer({ logger });
+  const liveArchiveGuard = createAutomationArchiveGuard();
+  let sawAutomations = false;
+  const automationArchiveGuard: ServerAppDeps["automationArchiveGuard"] = {
+    connect(provider, pluginId) {
+      sawAutomations = true;
+      liveArchiveGuard.connect(provider, pluginId);
+    },
+    protectedTargets(ids) {
+      if (sawAutomations || getInstalledPlugin(db, "automations")) {
+        sawAutomations = true;
+        return liveArchiveGuard.protectedTargets(ids);
+      }
+      return new Set();
+    },
+  };
   const deps: ServerAppDeps = {
     access: createAccessService({
       db,
@@ -435,6 +452,7 @@ export async function createTestAppHarness(
     promptHistory: rememberPrompts
       ? createTestPromptHistory(db)
       : createPromptHistory(),
+    automationArchiveGuard,
     storedTimelines: createStoredTimelines({
       config,
       db,

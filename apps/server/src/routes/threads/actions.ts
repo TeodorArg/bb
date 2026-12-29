@@ -745,14 +745,14 @@ export function registerThreadActionRoutes(app: Hono, deps: AppDeps): void {
 
   post(routes.archiveAll, (context) => {
     const thread = requirePublicThread(deps.db, context.req.param("id"));
-    const archivedThreadIds = archiveThreadAndChildren(deps, {
+    const result = archiveThreadAndChildren(deps, {
       parentThread: thread,
     });
     deps.logger.info(
       {
         threadId: thread.id,
         alreadyArchivedAt: thread.archivedAt,
-        archivedThreadIds,
+        ...result,
         source: getRequestSource(context),
       },
       thread.archivedAt === null
@@ -761,7 +761,7 @@ export function registerThreadActionRoutes(app: Hono, deps: AppDeps): void {
     );
     return context.json({
       ok: true,
-      archivedThreadIds,
+      ...result,
     });
   });
 

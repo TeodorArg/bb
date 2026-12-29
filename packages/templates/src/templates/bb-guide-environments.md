@@ -173,7 +173,13 @@ Making your repo work with bb:
 
   bb environment commit <id>              Create a commit in the environment
 
-  bb environment archive-threads <id>     Archive all threads in an environment
+  bb environment archive-threads <id>     Archive active threads in an environment
+
+  Archive skips requested roots whose cascade includes an enabled automation
+  target. Text output identifies skipped roots. With `--json`, the result lists
+  them in `skippedThreadIds` and newly archived threads in `archivedThreadIds`.
+  If roots are skipped and no threads are archived, the command exits non-zero
+  and the JSON result has `ok: false` and an `error`. Partial archives exit 0.
 
   After the last live thread is archived, the environment provider's policy
   sets a retirement deadline; checkout environments never retire. A worktree

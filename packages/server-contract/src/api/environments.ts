@@ -111,6 +111,7 @@ export type EnvironmentReposResponse = z.infer<
 export const environmentArchiveThreadsResponseSchema = z.object({
   ok: z.literal(true),
   archivedThreadIds: z.array(z.string().min(1)),
+  skippedThreadIds: z.array(z.string().min(1)).optional(),
 });
 export type EnvironmentArchiveThreadsResponse = z.infer<
   typeof environmentArchiveThreadsResponseSchema

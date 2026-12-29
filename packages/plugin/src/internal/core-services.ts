@@ -48,6 +48,7 @@ type Contracts = ServerContracts<typeof Stable> &
 const moved = [
   "agent-skills",
   "ai-services",
+  "automations/archive-guard",
   "prompt-history",
   "skill-registry",
   "terminals",

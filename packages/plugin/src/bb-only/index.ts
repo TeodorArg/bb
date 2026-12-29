@@ -1,11 +1,20 @@
 import type * as Core from "@get-bb/plugin-sdk/internal/graph-types";
 import {
   slot as plainSlot,
+  defineService,
+  local,
   type DataSlot,
   type NativeSlot,
   type Service,
 } from "../contract.js";
 import { core, declare, type CoreService } from "../core.js";
+
+export const AutomationArchiveGuard = defineService(
+  "automations/archive-guard",
+  {
+    protectedTargets: local<(threadIds: readonly string[]) => string[]>(),
+  },
+);
 
 // Parts for the plugins that ship with bb. They can change in any release, so bb
 // refuses them in a plugin installed from elsewhere. A plugin in a folder of your

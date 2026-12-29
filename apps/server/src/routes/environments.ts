@@ -199,18 +199,18 @@ export function registerEnvironmentRoutes(
 
   post(routes.archiveThreads, (context) => {
     const environment = requireEnvironment(deps.db, context.req.param("id"));
-    const archivedThreadIds = archiveEnvironmentThreads(deps, { environment });
+    const result = archiveEnvironmentThreads(deps, { environment });
     deps.logger.info(
       {
         environmentId: environment.id,
-        archivedThreadIds,
+        ...result,
         source: getRequestSource(context),
       },
       "Environment threads archived",
     );
     return context.json({
       ok: true,
-      archivedThreadIds,
+      ...result,
     });
   });
 

@@ -1,4 +1,5 @@
 import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
+import { eq } from "drizzle-orm";
 import {
   integer,
   sqliteTable,
@@ -31,9 +32,11 @@ export const threads = sqliteTable("threads", {
   id: text("id").primaryKey(),
   projectId: text("project_id").notNull(),
   environmentId: text("environment_id"),
+  archivedAt: integer("archived_at"),
   /** When the thread was deleted. Its rows stay until bb has cleaned up. */
   deletedAt: integer("deleted_at"),
 });
+export const threadIdIs = (id: string) => eq(threads.id, id);
 export const projects = sqliteTable("projects", {
   id: text("id").primaryKey(),
 });
