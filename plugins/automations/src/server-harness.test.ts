@@ -3,6 +3,8 @@ import { unlink } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { ThreadSettledEvent } from "@get-bb/plugin/server";
+import type { BbPluginApi } from "@get-bb/plugin-sdk";
+import { testDatabase } from "@get-bb/plugin/testing/tables";
 import {
   createFakePluginHost,
   startPlugin,
@@ -173,6 +175,19 @@ function project(projectId = PROJECT_ID) {
   };
 }
 
+async function startAutomations(
+  bb: BbPluginApi,
+  services: NonNullable<Parameters<typeof startPlugin>[1]>["services"] = [],
+) {
+  const database = testDatabase("automations");
+  database.addThread(THREAD_ID, { projectId: PROJECT_ID });
+  onTestFinished(() => database.close());
+  return startPlugin(entry, {
+    bb,
+    services: [...(services ?? []), database.service],
+  });
+}
+
 async function bootAutomationsPlugin(
   declaredPermissionModes: Array<"accept-edits" | "auto" | "full"> = [
     "accept-edits",
@@ -273,7 +288,7 @@ async function bootAutomationsPlugin(
       },
     },
   });
-  await startPlugin(entry, { bb: host.bb, services });
+  await startAutomations(host.bb, services);
   return host;
 }
 
@@ -1846,7 +1861,7 @@ describe("automations server plugin harness", () => {
     expect(started.run.status).toBe("running");
 
     const reloaded = await harness.reload(async (bb) => {
-      await startPlugin(entry, { bb });
+      await startAutomations(bb);
     });
     const service = reloaded.harness.runService("automation-sweep");
     await vi.waitFor(async () => {
@@ -2181,7 +2196,7 @@ describe("automations server plugin harness", () => {
     );
 
     const reloading = harness.reload(async (bb) => {
-      await startPlugin(entry, { bb });
+      await startAutomations(bb);
     });
     setTimeout(finishSpawn, 50);
     const reloaded = await reloading;

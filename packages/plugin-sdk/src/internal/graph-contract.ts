@@ -417,6 +417,7 @@ export function aliased(
 
 const bbOnlyServices: ReadonlySet<string> = new Set([
   "agent-skills",
+  "automations/archive-guard",
   "database",
   "plugin-use",
   "sdk",

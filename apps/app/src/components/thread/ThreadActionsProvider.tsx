@@ -96,6 +96,7 @@ interface ThreadActionsProviderProps {
 
 interface ArchiveDialogRequest extends ThreadArchiveDialogTarget {
   roots: readonly Thread[];
+  cascadeThreadIdsByRootId: ReadonlyMap<string, readonly string[]>;
 }
 
 interface DeleteDialogRequest extends ThreadDeleteDialogTarget {
@@ -133,6 +134,17 @@ const ThreadArchiveDialog = defineSplit<
 
 function describeThreadCount(count: number): string {
   return count === 1 ? "1 thread" : `${count} threads`;
+}
+
+function reportSkippedArchives(threadIds: readonly string[] = []): void {
+  const count = new Set(threadIds).size;
+  if (count === 0) return;
+  appToast.warning(
+    count === 1 ? "Thread not archived" : "Threads not archived",
+    {
+      description: `${describeThreadCount(count)} not archived because an enabled automation targets one of these threads or a related thread.`,
+    },
+  );
 }
 
 const ARCHIVE_UNDO_TOAST_DURATION_MS = 10_000;
@@ -457,7 +469,9 @@ export function ThreadActionsProvider({
       archivedThreadIds: readonly string[],
       toastId: string,
       singleThread: Thread | null,
+      skippedThreadIds: readonly string[] = [],
     ) => {
+      const skippedCount = new Set(skippedThreadIds).size;
       const browserSdk = getPluginBoundSdk(sdk, "thread-list", queryClient);
       const displacedThreadId = viewedThreadIdRef.current;
       const displaced =
@@ -477,26 +491,31 @@ export function ThreadActionsProvider({
       const previousRoute = viewedRouteRef.current;
       if (destination !== null) viewedRouteRef.current = destination;
       appToast.success(
-        singleThread !== null || archivedThreadIds.length === 1
-          ? "Thread archived"
-          : "Threads archived",
+        skippedCount > 0
+          ? "Some threads not archived"
+          : singleThread !== null || archivedThreadIds.length === 1
+            ? "Thread archived"
+            : "Threads archived",
         {
-          description: singleThread ? (
-            <ArchivedThreadToastDescription
-              archivedThreadCount={archivedThreadIds.length}
-              threadTitle={getThreadDisplayTitle(singleThread)}
-              onOpenThread={() => {
-                openThread({
-                  navigate,
-                  projectId: singleThread.projectId,
-                  threadId: singleThread.id,
-                });
-                appToast.dismiss(toastId);
-              }}
-            />
-          ) : (
-            `Archived ${describeThreadCount(archivedThreadIds.length)}`
-          ),
+          description:
+            skippedCount > 0 ? (
+              `Archived ${describeThreadCount(archivedThreadIds.length)}. ${describeThreadCount(skippedCount)} not archived because an enabled automation targets one of these threads or a related thread.`
+            ) : singleThread ? (
+              <ArchivedThreadToastDescription
+                archivedThreadCount={archivedThreadIds.length}
+                threadTitle={getThreadDisplayTitle(singleThread)}
+                onOpenThread={() => {
+                  openThread({
+                    navigate,
+                    projectId: singleThread.projectId,
+                    threadId: singleThread.id,
+                  });
+                  appToast.dismiss(toastId);
+                }}
+              />
+            ) : (
+              `Archived ${describeThreadCount(archivedThreadIds.length)}`
+            ),
           cancel: {
             label: "Undo",
             onClick: () => {
@@ -525,11 +544,15 @@ export function ThreadActionsProvider({
     async (environmentId: string) => {
       try {
         const response = await archiveEnvironmentMutateAsync(environmentId);
-        if (response.archivedThreadIds.length === 0) return;
+        if (response.archivedThreadIds.length === 0) {
+          reportSkippedArchives(response.skippedThreadIds);
+          return;
+        }
         presentArchivedThreads(
           response.archivedThreadIds,
           `environment-archived-${environmentId}`,
           null,
+          response.skippedThreadIds,
         );
       } catch (error) {
         showMutationErrorToast({
@@ -543,29 +566,76 @@ export function ThreadActionsProvider({
   );
 
   const performArchiveThreads = useCallback(
-    async ({ threads, roots }: ArchiveDialogRequest) => {
-      const results = await Promise.allSettled(
-        roots.map((root) =>
-          archiveThreadAndChildrenMutateAsync({ id: root.id }),
-        ),
-      );
+    async ({
+      threads,
+      roots,
+      cascadeThreadIdsByRootId,
+    }: ArchiveDialogRequest) => {
+      const archived = new Set<string>();
+      const skipped = new Set<string>();
+      const finished = new Set<string>();
+      let pendingRoots = roots;
+      let cascades = cascadeThreadIdsByRootId;
+      let failure: unknown;
+      while (pendingRoots.length > 0) {
+        const results = await Promise.allSettled(
+          pendingRoots.map((root) =>
+            archiveThreadAndChildrenMutateAsync({ id: root.id }),
+          ),
+        );
+        const candidates = new Set<string>();
+        for (const [index, root] of pendingRoots.entries()) {
+          finished.add(root.id);
+          const result = results[index]!;
+          if (result.status === "rejected") {
+            if (failure == null) failure = result.reason;
+            continue;
+          }
+          for (const id of result.value.archivedThreadIds) archived.add(id);
+          const skippedIds = result.value.skippedThreadIds ?? [];
+          for (const id of skippedIds) skipped.add(id);
+          if (skippedIds.includes(root.id)) {
+            for (const id of cascades.get(root.id) ?? []) candidates.add(id);
+          } else {
+            for (const id of cascades.get(root.id) ?? []) finished.add(id);
+          }
+        }
+        const remaining = threads.filter(
+          (thread) =>
+            candidates.has(thread.id) &&
+            !finished.has(thread.id) &&
+            !archived.has(thread.id),
+        );
+        if (remaining.length === 0) break;
+        try {
+          const plan = await planThreadSelection({
+            threads: remaining,
+            action: "archive",
+            signal: new AbortController().signal,
+          });
+          pendingRoots = plan.roots;
+          cascades = plan.cascadeThreadIdsByRootId;
+        } catch (error) {
+          showMutationErrorToast({
+            error,
+            fallbackMessage: "Failed to check thread state",
+          });
+          break;
+        }
+      }
       closeArchiveDialog();
-      const failure = results.find((result) => result.status === "rejected");
       if (failure !== undefined) {
         showMutationErrorToast({
-          error: failure.reason,
+          error: failure,
           fallbackMessage: "Failed to archive some threads",
           lifecycleOperation: "archive_thread",
         });
       }
-      const archivedThreadIds = [
-        ...new Set(
-          results.flatMap((result) =>
-            result.status === "fulfilled" ? result.value.archivedThreadIds : [],
-          ),
-        ),
-      ];
-      if (archivedThreadIds.length === 0) return;
+      const archivedThreadIds = [...archived];
+      if (archivedThreadIds.length === 0) {
+        reportSkippedArchives([...skipped]);
+        return;
+      }
       const singleThread = threads.length === 1 ? (threads[0] ?? null) : null;
       presentArchivedThreads(
         archivedThreadIds,
@@ -573,6 +643,7 @@ export function ThreadActionsProvider({
           ? `thread-archived-${singleThread.id}`
           : `threads-archived-${roots.map((root) => root.id).join("-")}`,
         singleThread,
+        [...skipped],
       );
     },
     [
@@ -591,6 +662,7 @@ export function ThreadActionsProvider({
       const request: ArchiveDialogRequest = {
         threads: active,
         roots: plan.roots,
+        cascadeThreadIdsByRootId: plan.cascadeThreadIdsByRootId,
         childThreadCount: plan.childThreadCount,
         stopsRunningWork:
           active.some(hasRunningWork) ||

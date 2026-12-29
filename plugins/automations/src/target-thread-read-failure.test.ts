@@ -4,7 +4,9 @@ import {
   createFakePluginHost,
   startPlugin,
 } from "@get-bb/plugin/bb-only/testing";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { testDatabase } from "@get-bb/plugin/testing/tables";
+import { assertActiveTarget } from "./target-guard.js";
 import { createScriptRunScope } from "./script-runner.js";
 import entry from "./server.js";
 import { createTestService as createAutomationService } from "./test-service.js";
@@ -74,7 +76,10 @@ async function createHost(
       },
     },
   });
-  await startPlugin(entry, { bb: host.bb });
+  const targetDatabase = testDatabase("automations");
+  targetDatabase.addThread(THREAD_ID, { projectId: PROJECT_ID });
+  onTestFinished(() => targetDatabase.close());
+  await startPlugin(entry, { bb: host.bb, services: [targetDatabase.service] });
   let work: Client<typeof Threads> | undefined;
   await startPlugin(
     definePlugin({
@@ -86,7 +91,7 @@ async function createHost(
     { bb: host.bb },
   );
   if (!work) throw new Error("Missing threads");
-  return { ...host, work };
+  return { ...host, work, targetDatabase };
 }
 
 function createService(host: Awaited<ReturnType<typeof createHost>>) {
@@ -96,6 +101,8 @@ function createService(host: Awaited<ReturnType<typeof createHost>>) {
     db: host.bb.storage.database(),
     pluginDataDir: "/tmp/bb-automations-read-failure-test",
     scriptRuns: createScriptRunScope(),
+    assertActiveTarget: (threadId) =>
+      assertActiveTarget(host.targetDatabase.db, threadId),
   });
 }
 

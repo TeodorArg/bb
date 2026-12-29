@@ -11,10 +11,15 @@ import {
 import { threadEnvironmentUnavailableApiErrorSchema } from "@bb/server-contract";
 import { action, CliExitError } from "../../action.js";
 import { createCliBbSdk } from "../../client.js";
-import { outputJson, reportOperation } from "../../command-result.js";
+import {
+  outputJson,
+  reportCommandResult,
+  reportOperation,
+} from "../../command-result.js";
 import { requireTextInput, TEXT_FILE_HELP_SUFFIX } from "../../text-input.js";
 import {
   BbHttpError,
+  type ThreadArchiveResult,
   type ThreadRetryResult,
   type ThreadSendResult,
 } from "@bb/sdk";
@@ -294,15 +299,25 @@ export function registerActionsCommands(
         async (id: string | undefined, opts: ThreadArchiveCommandOptions) => {
           const threadId = requireThreadIdOrSelf(id, opts);
           const sdk = createCliBbSdk(getUrl());
-          let archivedThreadIds: string[];
+          let result: ThreadArchiveResult;
           try {
-            archivedThreadIds = (await sdk.threads.archive({ threadId }))
-              .archivedThreadIds;
+            result = await sdk.threads.archive({ threadId });
           } catch (err: unknown) {
             throw prependErrorContext(
               `Failed to archive thread ${threadId}`,
               err,
             );
+          }
+          const { archivedThreadIds, skippedThreadIds } = result;
+          if (skippedThreadIds?.length) {
+            const message = `Skipped thread ${threadId}: its archive cascade includes an enabled automation target`;
+            const error = { code: "automation_target_protected", message };
+            reportCommandResult(
+              opts,
+              { ...result, ok: false, threadId, error },
+              { text: [], failure: { ...error, hint: null } },
+            );
+            return;
           }
           const alreadyArchived = !archivedThreadIds.includes(threadId);
           const { archivedAt } = await sdk.threads.get({ threadId });

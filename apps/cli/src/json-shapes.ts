@@ -9,7 +9,7 @@ export const JSON_SHAPE_BY_COMMAND_PATH: Readonly<Record<string, string>> = {
     "[{id, seq, type, createdAt, threadId, scope, data}]    (bare array of raw events, oldest first; page with --after-seq <seq>); with --message: {message, before, after} of conversation rows",
   "thread output": "{output}",
   "thread archive":
-    "{ok, threadId, alreadyArchived, archivedAt, archivedThreadIds}    (archivedThreadIds lists only threads this call archived)",
+    "{ok: true, threadId, alreadyArchived, archivedAt, archivedThreadIds} or {ok: false, threadId, archivedThreadIds, skippedThreadIds, error: {code, message}}    (a protected root is skipped and exits non-zero. archivedThreadIds lists only newly archived threads)",
   "thread spawn":
     "the created thread: {id, status, title, projectId, environmentId, ...}",
   "thread wait": "{threadId, matched: true, target}",
@@ -29,6 +29,8 @@ export const JSON_SHAPE_BY_COMMAND_PATH: Readonly<Record<string, string>> = {
     "[{id, name, projectId, hostId, path, branchName, status, lifecycle}]    (bare array)",
   "environment show":
     "{id, name, projectId, hostId, path, branchName, baseBranch, status, lifecycle}",
+  "environment archive-threads":
+    "{ok, archivedThreadIds, skippedThreadIds?, error?}    (skippedThreadIds identifies roots protected by enabled automation targets. If none are archived and roots are skipped, ok is false, error has code and message, and the command exits non-zero)",
   "terminal list":
     "{sessions: [{id, title, status, exitCode, closeReason, cols, rows}]}    (wrapped in .sessions)",
   "terminal output":

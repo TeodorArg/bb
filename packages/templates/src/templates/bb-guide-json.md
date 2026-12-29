@@ -62,7 +62,7 @@ the most-parsed commands ends with the same shape.
     {output}
 
   bb thread archive <id> --json
-    {ok, threadId, alreadyArchived, archivedAt, archivedThreadIds}    (archivedThreadIds lists only threads this call archived)
+    {ok: true, threadId, alreadyArchived, archivedAt, archivedThreadIds} or {ok: false, threadId, archivedThreadIds, skippedThreadIds, error: {code, message}}    (a protected root is skipped and exits non-zero. archivedThreadIds lists only newly archived threads)
 
   bb thread spawn ... --json
     the created thread: {id, status, title, projectId, environmentId, ...}
@@ -111,6 +111,9 @@ the most-parsed commands ends with the same shape.
 
   bb environment show <id> --json
     {id, name, projectId, hostId, path, branchName, baseBranch, status, lifecycle}
+
+  bb environment archive-threads <id> --json
+    {ok, archivedThreadIds, skippedThreadIds?, error?}    (skippedThreadIds identifies roots protected by enabled automation targets. If none are archived and roots are skipped, ok is false, error has code and message, and the command exits non-zero)
 
   bb terminal list --thread <id> --json
     {sessions: [{id, title, status, exitCode, closeReason, cols, rows}]}    (wrapped in .sessions)

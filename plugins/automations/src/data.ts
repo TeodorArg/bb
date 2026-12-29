@@ -512,6 +512,17 @@ export function listAutomationsForProject(
     .map(requiredAutomationRow);
 }
 
+export function protectedAutomationTargets(
+  db: Db,
+  threadIds: readonly string[],
+): string[] {
+  const query = statement(
+    db,
+    `SELECT 1 FROM automations WHERE target_thread_id = ? AND enabled = 1 LIMIT 1`,
+  );
+  return threadIds.filter((id) => query.get(id) !== undefined);
+}
+
 export function listAutomationsTargetingThread(
   db: Db,
   targetThreadId: string,

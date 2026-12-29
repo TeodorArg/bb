@@ -12,10 +12,14 @@ import {
   Threads,
 } from "@get-bb/plugin";
 import { definePlugin } from "@get-bb/plugin/server";
+import { AutomationArchiveGuard } from "@get-bb/plugin/bb-only";
+import { Database } from "@get-bb/plugin/bb-only/tables";
+import { assertActiveTarget } from "./target-guard.js";
 import { ProviderRetry } from "@get-bb/plugins/provider-retry";
 import { accessibleService } from "./access.js";
 import {
   listRunningAutomationRuns,
+  protectedAutomationTargets,
   migrations,
   setAutomationRunFailedRequest,
 } from "./data.js";
@@ -37,6 +41,7 @@ export default definePlugin({
   inject: [
     Background,
     Cli,
+    Database,
     Files,
     Hosts,
     People,
@@ -48,7 +53,7 @@ export default definePlugin({
     Threads,
   ],
   optional: [ProviderRetry],
-  provides: [Automations],
+  provides: [Automations, AutomationArchiveGuard],
   async apply(ctx) {
     const bb = {
       pluginId: ctx.pluginId,
@@ -72,10 +77,17 @@ export default definePlugin({
     const db = ctx.storage.sqlite();
     ctx.storage.migrate(db, migrations);
     const pluginDataDir = pluginDataDirFromDb(db);
+    const coreDb = ctx.database.open();
     await ingestLegacyImport({
       bb: { storage: ctx.storage, logger: ctx.log },
       db,
       pluginDataDir,
+    });
+    ctx.provide(AutomationArchiveGuard, {
+      protectedTargets(threadIds) {
+        ctx.signal.throwIfAborted();
+        return protectedAutomationTargets(db, threadIds);
+      },
     });
     const scriptRuns = createScriptRunScope();
     ctx.effect(() => () => scriptRuns.stop());
@@ -89,6 +101,10 @@ export default definePlugin({
       db,
       pluginDataDir,
       scriptRuns,
+      assertActiveTarget: (threadId) => {
+        ctx.signal.throwIfAborted();
+        assertActiveTarget(coreDb, threadId);
+      },
     });
 
     const service = accessibleService(ctx.people, db, everything);

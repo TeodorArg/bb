@@ -1,5 +1,6 @@
 import { holdMessagesUntil } from "./services/plugins/plugin-thread-writes.js";
 import { createPromptHistory } from "./services/prompt-history.js";
+import { createAutomationArchiveGuard } from "./services/threads/automation-archive-guard.js";
 import { createStoredTimelines } from "./services/threads/stored-timelines.js";
 import { createDesktopAppUpdateService } from "./services/system/desktop-app-update.js";
 import { isSignInRequired } from "./services/access/require-sign-in.js";
@@ -452,6 +453,7 @@ export async function runServer(serverConfig: ServerConfig): Promise<void> {
       aiServices,
       skillRegistry,
       promptHistory,
+      automationArchiveGuard: createAutomationArchiveGuard(),
       storedTimelines,
       agentSkills,
       skillTreeRegistry,
