@@ -6,14 +6,14 @@ const alwaysReplaceable = () => true;
 const neverReplaceable = () => false;
 
 describe("desktop update support", () => {
-  it("enables both update paths on macOS", () => {
+  it("checks for updates without installing them on macOS", () => {
     expect(
       resolveDesktopUpdateSupport({
         canReplaceAppImage: neverReplaceable,
         env: {},
         platform: "macos",
       }),
-    ).toEqual({ autoUpdate: true, versionCheck: true });
+    ).toEqual({ autoUpdate: false, versionCheck: true });
   });
 
   it("checks for and installs updates on Windows", () => {

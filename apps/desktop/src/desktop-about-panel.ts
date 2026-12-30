@@ -75,6 +75,7 @@ export function buildDesktopAboutDetails(
   const lines: [string, string][] = [
     ["Version", facts.version],
     ["Build Type", facts.channel === "nightly" ? "Nightly" : "Stable"],
+    ["Fork", "TeodorArg/bb"],
     ["Commit", facts.commit],
     ["Date", formatBuildDate(facts.buildDate, nowMs)],
     ["Plugin SDK", facts.pluginSdkVersion],
