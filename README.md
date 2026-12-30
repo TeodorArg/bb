@@ -18,6 +18,21 @@ Every surface — the desktop app, web app, CLI, and HTTP API — is a first-cla
 way to drive bb. Work runs in threads you can follow live, steer at any point,
 or hand off to another agent.
 
+## About this fork
+
+[TeodorArg/bb](https://github.com/TeodorArg/bb) is a fork of
+[get-bb/bb](https://github.com/get-bb/bb) with server-side archive protection
+for enabled automation target threads and their ancestors. Archive requests
+skip any selected root whose archive cascade would include a protected target.
+Thread deletion behavior is unchanged. The protection covers normal operation
+within one server process. It does not provide coordination between multiple
+server processes sharing the same data directory.
+
+The downloads and npm commands below point to upstream distributions. To run
+this fork, use this checkout and follow
+[Local upgrades and backups](#local-upgrades-and-backups) before a production
+source launch.
+
 <p align="center">
   <img alt="bb desktop app showing a code review thread, dispatch panel, and task board" src="assets/app-screenshot.png" width="800">
 </p>
@@ -216,7 +231,9 @@ pnpm dev:restart-host-daemon
 
 These rebuild first, then restart only the targeted stateful services.
 
-To run a production-mode build from a source checkout:
+To run a production-mode build from a source checkout, first follow
+[Local upgrades and backups](#local-upgrades-and-backups) when reusing
+production data. Run the following command from the checkout.
 
 ```bash
 pnpm start
@@ -238,6 +255,46 @@ pnpm reset:all            # clear both production and dev states
 ```
 
 These reset commands prompt for confirmation before deleting anything.
+
+### Local upgrades and backups
+
+Follow these steps before updating a local build or starting it against
+existing production data.
+
+1. Finish active work, then stop the UI, launcher, server, and host daemon.
+   Prevent automatic restarts and confirm no process is writing to the data
+   directory. Keep them stopped until the backup is complete. If a writer
+   returns during the copy, stop it and restart the backup from the beginning.
+2. Make a complete, private backup of the actual data directory configured for
+   that instance. Include `bb.db`, every plugin database (normally
+   `plugins/<id>/data.db`), and each database's `-wal` and `-shm` companions when
+   present, along with the rest of the directory. The backup contains private
+   state and credentials. Keep it outside Git and public artifacts.
+3. Check disposable copies of every backed-up database, each with its matching
+   companions in a writable directory. Open each existing copy using a SQLite
+   URI with `mode=rw`, which fails if the database is missing, and run
+   `PRAGMA quick_check;`. Expect `ok` for each database. Keep the original
+   backup untouched. Do not reset or recreate databases to make a check pass.
+4. Start the app, server, and host daemon together from the same build, using
+   the intended data directory and ports. For a source launch, use `pnpm start`
+   and confirm the actual runtime entries resolve to this checkout's
+   `apps/server/dist/index.js` and `apps/host-daemon/dist/daemon-bundle.mjs`,
+   with the frontend served from `apps/app/dist`. If using the already built
+   fork package, launch `node packages/bb-app/dist/bb-app.js --bundled` from the
+   checkout. Confirm the runtime entries are `server/dist/index.js` and
+   `host-daemon/dist/daemon-bundle.mjs`, with the frontend in `app/dist`, all
+   under this checkout's `packages/bb-app`. For either route, check `/health`
+   and `/install/version` on that server for health and version/protocol
+   information. Those responses alone do not prove the fork is running.
+   Distinguish it from an installed desktop or npm runtime by its actual entries.
+
+SQLite's `unable to open database file` during a read-only check may be related
+to WAL companion files or access permissions. It does not by itself establish
+corruption or a bb defect. See SQLite's
+[read-only WAL conditions](https://www.sqlite.org/wal.html#read_only_databases).
+Use the writable disposable-copy check above to investigate without changing
+the original backup. Database migrations may prevent a simple downgrade.
+Keep the pre-upgrade backup and matching build available.
 
 ## Further Reading
 
