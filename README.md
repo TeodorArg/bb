@@ -31,7 +31,24 @@ server processes sharing the same data directory.
 The downloads and npm commands below point to upstream distributions. To run
 this fork, use this checkout and follow
 [Local upgrades and backups](#local-upgrades-and-backups) before a production
-source launch.
+launch.
+
+For a standalone macOS arm64 desktop build, run this from the checkout root:
+
+```bash
+pnpm exec turbo run package --filter=@bb/desktop
+```
+
+The app is written to `apps/desktop/release/mac-arm64/bb.app`. See
+[desktop packaging](apps/desktop/README.md#packaging) for signing and
+notarization caveats. Keep the pre-upgrade data backup and matching build.
+Stop the standalone server before opening the desktop app to avoid the
+attach-to-server prompt, then launch the installed fork from the normal bb icon.
+
+The macOS fork policy keeps upstream version checks and new-version
+notifications, disables automatic download and installation of official BB,
+and uses manual fork updates. About bb must show `Fork: TeodorArg/bb` alongside
+the existing build information.
 
 <p align="center">
   <img alt="bb desktop app showing a code review thread, dispatch panel, and task board" src="assets/app-screenshot.png" width="800">

@@ -86,7 +86,10 @@ interface ResolveDesktopUpdateSupportArgs {
 export function resolveDesktopUpdateSupport(
   args: ResolveDesktopUpdateSupportArgs,
 ): DesktopUpdateSupport {
-  if (args.platform === "macos" || args.platform === "windows") {
+  if (args.platform === "macos") {
+    return { autoUpdate: false, versionCheck: true };
+  }
+  if (args.platform === "windows") {
     return { autoUpdate: true, versionCheck: true };
   }
 
